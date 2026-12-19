@@ -11,12 +11,12 @@ requested layout cannot fit the namespace:
   pods are ``NotTerminating``. Keys that are not limited are skipped.
 """
 
-import logging
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from kubernetes.utils.quantity import parse_quantity
 
 from cephforge.core.exceptions import ProviderError, ValidationError
+from cephforge.core.logger import get_logger
 from cephforge.providers.ocpvirt.api import KubeApi
 from cephforge.providers.ocpvirt.resources import (
     INSTANCETYPE_GROUP,
@@ -28,7 +28,7 @@ from cephforge.providers.ocpvirt.resources import (
     domain_resources,
 )
 
-logger = logging.getLogger("cephforge.providers.ocpvirt.quota")
+logger = get_logger("providers.ocpvirt.quota")
 
 DEFAULT_ROOT_DISK_SIZE = "80Gi"
 DEFAULT_DISK_SIZE_GIB = 15

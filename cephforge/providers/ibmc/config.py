@@ -19,7 +19,6 @@ All problems raise :class:`~cephforge.core.exceptions.ValidationError`; messages
 never contain credential values.
 """
 
-import logging
 import os
 import random
 import re
@@ -30,8 +29,9 @@ from urllib.parse import urlsplit
 
 from cephforge.core.config import load_yaml_mapping, provider_conf_dir
 from cephforge.core.exceptions import ValidationError
+from cephforge.core.logger import get_logger
 
-logger = logging.getLogger("cephforge.providers.ibmc.config")
+logger = get_logger("providers.ibmc.config")
 
 DEFAULT_CONF_DIR = provider_conf_dir("ibmc")
 DEFAULT_DNS_SERVICE_URL = "https://api.dns-svcs.cloud.ibm.com/v1"

@@ -18,7 +18,6 @@ here instead of in a provider-specific module.
     module.
 """
 
-import logging
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -38,8 +37,9 @@ from typing import (
 )
 
 from cephforge.core.exceptions import NodeError, ValidationError
+from cephforge.core.logger import get_logger
 
-logger = logging.getLogger("cephforge.providers.common")
+logger = get_logger("providers.common")
 
 T = TypeVar("T")
 

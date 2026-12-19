@@ -12,7 +12,6 @@ process), and the retry of the whole replace operation is bounded (5 attempts,
 10 s doubling).
 """
 
-import logging
 import threading
 import time
 from typing import Any, Callable, Dict, Optional
@@ -22,10 +21,11 @@ from ibm_cloud_networking_services.dns_svcs_v1 import (
     ResourceRecordInputRdataRdataPtrRecord,
 )
 
+from cephforge.core.logger import get_logger
 from cephforge.providers.common import retry
 from cephforge.providers.ibmc.api import IbmcApi, IbmcApiError, IbmcResourceNotFound
 
-logger = logging.getLogger("cephforge.providers.ibmc.dns")
+logger = get_logger("providers.ibmc.dns")
 
 RECORD_TTL = 900
 DNS_RETRY_TRIES = 5

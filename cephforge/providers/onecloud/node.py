@@ -9,15 +9,15 @@ OS disk that are larger than zero (new images report ``[100, 0, 0]``).
 """
 
 import ipaddress
-import logging
 from typing import Any, Dict, List, Optional
 
 from cephforge.core.exceptions import NodeError
+from cephforge.core.logger import get_logger
 from cephforge.core.models import RolesContainer
 from cephforge.providers.base import VMNode
 from cephforge.providers.onecloud.api import OnecloudApi, vm_id, vm_ip, vm_name
 
-logger = logging.getLogger("cephforge.providers.onecloud.node")
+logger = get_logger("providers.onecloud.node")
 
 DEFAULT_PREFIX = 24
 

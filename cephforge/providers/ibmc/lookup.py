@@ -5,13 +5,13 @@ follows the pagination and caches only successful lookups; concurrent fills at
 worst repeat one read-only query.
 """
 
-import logging
 import threading
 from typing import Any, Callable, Dict, List, Tuple
 
+from cephforge.core.logger import get_logger
 from cephforge.providers.ibmc.api import IbmcApi, IbmcResourceNotFound
 
-logger = logging.getLogger("cephforge.providers.ibmc.lookup")
+logger = get_logger("providers.ibmc.lookup")
 
 
 class ResourceResolver:

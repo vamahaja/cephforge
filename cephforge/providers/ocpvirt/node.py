@@ -8,10 +8,10 @@ only when it carries this tool's labels.
 """
 
 import ipaddress
-import logging
 from typing import Any, Dict, List, Optional
 
 from cephforge.core.exceptions import NodeError
+from cephforge.core.logger import get_logger
 from cephforge.core.models import RolesContainer
 from cephforge.providers.base import VMNode
 from cephforge.providers.ocpvirt.api import (
@@ -36,7 +36,7 @@ from cephforge.providers.ocpvirt.resources import (
 from cephforge.providers.ocpvirt.sizing import VmSizing, validate_node_params
 from cephforge.providers.ocpvirt.volumes import DataVolumeManager
 
-logger = logging.getLogger("cephforge.providers.ocpvirt.node")
+logger = get_logger("providers.ocpvirt.node")
 
 VM_PLURAL = "virtualmachines"
 VMI_PLURAL = "virtualmachineinstances"

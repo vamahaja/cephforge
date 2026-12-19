@@ -16,11 +16,11 @@ API but never logged, and never shown in ``repr`` or error messages.
 """
 
 import ipaddress
-import logging
 import socket
 from typing import Any, Callable, Dict, List, Optional
 
 from cephforge.core.exceptions import NodeError, ValidationError
+from cephforge.core.logger import get_logger
 from cephforge.core.models import RolesContainer
 from cephforge.providers.base import VMNode
 from cephforge.providers.ibmc.api import IbmcApi, IbmcApiError, Waiter
@@ -28,7 +28,7 @@ from cephforge.providers.ibmc.config import IbmcConfig
 from cephforge.providers.ibmc.dns import DnsRecords
 from cephforge.providers.ibmc.lookup import ResourceResolver
 
-logger = logging.getLogger("cephforge.providers.ibmc.node")
+logger = get_logger("providers.ibmc.node")
 
 VM_TIMEOUT = 1200
 DELETE_TIMEOUT = 600

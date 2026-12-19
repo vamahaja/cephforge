@@ -417,22 +417,30 @@ def run_on_nodes(
     done = 0
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {pool.submit(fn, node): i for i, node in enumerate(nodes)}
-        for future in as_completed(futures):
-            index = futures[future]
-            node = nodes[index]
-            try:
-                results[index] = future.result()
-            except Exception as err:
-                reason = (
-                    str(err) if isinstance(err, CephForgeError) else type(err).__name__
-                )
-                failures.append(f"{_describe(node)}: {reason}")
-                log.error("%s failed for %s: %s", label, _describe(node), reason)
-                log.debug("%s failure details", label, exc_info=err)
-            else:
-                done += 1
-                if done % PROGRESS_INTERVAL == 0:
-                    log.info("%s: %d/%d nodes done", label, done, len(nodes))
+        try:
+            for future in as_completed(futures):
+                index = futures[future]
+                node = nodes[index]
+                try:
+                    results[index] = future.result()
+                except (KeyboardInterrupt, SystemExit):
+                    raise
+                except Exception as err:
+                    reason = (
+                        str(err)
+                        if isinstance(err, CephForgeError)
+                        else type(err).__name__
+                    )
+                    failures.append(f"{_describe(node)}: {reason}")
+                    log.error("%s failed for %s: %s", label, _describe(node), reason)
+                    log.debug("%s failure details", label, exc_info=err)
+                else:
+                    done += 1
+                    if done % PROGRESS_INTERVAL == 0:
+                        log.info("%s: %d/%d nodes done", label, done, len(nodes))
+        except (KeyboardInterrupt, SystemExit):
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
     if failures:
         raise NodeError(
             f"{label} failed on {len(failures)} of {len(nodes)} nodes: "

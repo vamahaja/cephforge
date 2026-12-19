@@ -17,12 +17,12 @@ OneCloud ignores cloud-init user data, so ``instance.setup`` and the node
 ``cloud-data`` are not used.
 """
 
-import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, List, Mapping, Optional
 
 from cephforge.core.exceptions import ValidationError
+from cephforge.core.logger import get_logger
 from cephforge.core.models import RolesContainer
 from cephforge.providers.onecloud.config import (
     OnecloudConfig,
@@ -32,7 +32,7 @@ from cephforge.providers.onecloud.config import (
     parse_site,
 )
 
-logger = logging.getLogger("cephforge.providers.onecloud.plan")
+logger = get_logger("providers.onecloud.plan")
 
 DEFAULT_SITE = "POK"
 DEFAULT_GROUP_ID = 1

@@ -14,15 +14,15 @@ CLI ``--ssh-private-key`` override, to build ``ClusterNode`` objects.
 objects from a dict of ``VMNode`` objects and the per-cloud ``SSHSettings``.
 """
 
-import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from cephforge.core.exceptions import NodeError, ProviderError
+from cephforge.core.logger import get_logger
 from cephforge.core.models import ClusterNode, RolesContainer
 
-logger = logging.getLogger("cephforge.providers.base")
+logger = get_logger("providers.base")
 
 # Role that marks Windows iSCSI-client nodes; they are skipped because they
 # cannot be SSH-connected by the provisioner.

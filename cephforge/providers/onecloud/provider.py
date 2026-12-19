@@ -18,13 +18,13 @@ VMs that were created stay for debugging and are reported by the provisioner.
 ``<cluster>[-<env>]-<run id>`` and then the clusters.
 """
 
-import logging
 import re
 import time
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from cephforge.core.config import load_yaml_mapping
 from cephforge.core.exceptions import NodeError, ValidationError
+from cephforge.core.logger import get_logger
 from cephforge.core.models import RolesContainer
 from cephforge.providers.base import CloudProvider, DestroyResult, SSHSettings
 from cephforge.providers.common import pick_run_nodes
@@ -56,7 +56,7 @@ from cephforge.providers.onecloud.plan import (
     validate_vm_conf,
 )
 
-logger = logging.getLogger("cephforge.providers.onecloud.provider")
+logger = get_logger("providers.onecloud.provider")
 
 VM_READY_STATES = ("on", "running")
 VM_TIMEOUT = 1800

@@ -15,17 +15,17 @@ Precedence:
 * user data: node ``cloud-data`` > ``instance.setup`` of the VM configuration.
 """
 
-import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, List, Mapping, Optional
 
 from cephforge.core.exceptions import ValidationError
+from cephforge.core.logger import get_logger
 from cephforge.core.models import RolesContainer
 from cephforge.providers.common import generate_node_name
 from cephforge.providers.ibmc.config import IbmcConfig, validate_name
 
-logger = logging.getLogger("cephforge.providers.ibmc.plan")
+logger = get_logger("providers.ibmc.plan")
 
 CLOUD = "ibmc"
 _NODE_KEY_RE = re.compile(r"^node(\d+)$")
