@@ -77,7 +77,7 @@ def create(provider, cluster=None, vm_conf=None, custom_config=None, name="inst"
 
 class TestRegistration:
     def test_registered(self):
-        assert isinstance(get_provider("ibmc", cloud_cred={}), IbmcProvider)
+        assert isinstance(get_provider("ibmc", credentials={}), IbmcProvider)
 
     def test_package_exports(self):
         assert IbmcProvider.name == "ibmc"

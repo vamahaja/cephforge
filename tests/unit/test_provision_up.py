@@ -346,7 +346,7 @@ class TestSshOptions:
         assert cli.main(argv) == exit_codes.EXIT_OK
         prepared = FakeRunner.instances[0].prepared
         assert prepared.ssh_pub_key == self.PUB_KEY
-        setup = yaml.safe_load(prepared.vm_conf["instance"]["setup"])
+        setup = yaml.safe_load(prepared.os_conf["instance"]["setup"])
         users = {user["name"]: user for user in setup["users"]}
         assert self.PUB_KEY in users["cephuser"]["ssh-authorized-keys"]
         assert self.PUB_KEY in users["root"]["ssh-authorized-keys"]
@@ -355,7 +355,7 @@ class TestSshOptions:
         assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_OK
         prepared = FakeRunner.instances[0].prepared
         assert prepared.ssh_pub_key is None
-        assert prepared.vm_conf == VM_CONF
+        assert prepared.os_conf == VM_CONF
 
     def test_cluster_vm_conf_copy_is_written_to_the_run_dir(self, tmp_path, files):
         private = self.key_pair(tmp_path)
@@ -366,7 +366,7 @@ class TestSshOptions:
         files["conf"].write_text(yaml.safe_dump(conf))
         argv = _argv(tmp_path, files, "--ssh-private-key", str(private))
         assert cli.main(argv) == exit_codes.EXIT_OK
-        copy = FakeRunner.instances[0].prepared.conf["globals"][0]["ceph-cluster"][
+        copy = FakeRunner.instances[0].prepared.topology["globals"][0]["ceph-cluster"][
             "vm-conf"
         ]
         assert Path(copy).parent == tmp_path / "logs"

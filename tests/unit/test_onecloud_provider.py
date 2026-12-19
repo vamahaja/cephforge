@@ -56,7 +56,7 @@ def create(provider, cluster=None, vm_conf=None, custom_config=None, name="inst"
 
 class TestRegistration:
     def test_registered(self):
-        assert isinstance(get_provider("onecloud", cloud_cred={}), OnecloudProvider)
+        assert isinstance(get_provider("onecloud", credentials={}), OnecloudProvider)
 
     def test_package_exports(self):
         assert OnecloudProvider.name == "onecloud"
