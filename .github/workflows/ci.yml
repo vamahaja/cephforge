@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Check lock file
+        run: uv lock --check
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run unit tests
+        run: uv run pytest tests
+
+      - name: Lint with ruff
+        run: uv run ruff check
+
+      - name: Check formatting with ruff
+        run: uv run ruff format --check --diff .
+
+      - name: Lint YAML files
+        run: uv run yamllint -d relaxed --no-warnings .
+
+      - name: Check CLI help commands
+        run: |
+          uv run cephforge --help
+          uv run cephforge provision up --help
+          uv run cephforge provision destroy --help
+          uv run cephforge provision status --help
+          uv run cephforge manifest list --help
