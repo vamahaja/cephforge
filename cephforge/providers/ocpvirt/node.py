@@ -91,7 +91,7 @@ class OcpVirtNode(VMNode):
         """The VM name in the namespace."""
         if not self.node:
             return ""
-        return (self.node.get("metadata") or {}).get("name", "")
+        return str((self.node.get("metadata") or {}).get("name", ""))
 
     @property
     def hostname(self) -> str:

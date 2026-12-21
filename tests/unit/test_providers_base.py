@@ -78,10 +78,12 @@ class TestVMNode:
             vm.delete()
 
     def test_annotations_exist(self):
-        """VMNode must carry annotations for the required attributes."""
+        """VMNode must declare the required attributes or properties."""
         annotations = VMNode.__annotations__
         for attr in ("ip_address", "hostname", "subnet", "role", "no_of_volumes", "id"):
-            assert attr in annotations, f"Missing annotation: {attr}"
+            assert attr in annotations or isinstance(
+                getattr(VMNode, attr, None), property
+            ), f"Missing attribute or property: {attr}"
 
 
 class TestSSHSettings:

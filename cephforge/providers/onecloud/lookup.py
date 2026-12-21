@@ -234,6 +234,8 @@ def resolve_project(
     for project in projects:
         try:
             value = project.get("projectid") or project.get("id")
+            if value is None:
+                continue
             ids.append(int(value))
         except (TypeError, ValueError):
             continue
@@ -303,6 +305,8 @@ def resolve_vlan(
         raw = network.get("vlan")
         if raw is None:
             raw = network.get("VLAN", network.get("vlan_id"))
+        if raw is None:
+            continue
         try:
             vlan = int(raw)
         except (TypeError, ValueError):

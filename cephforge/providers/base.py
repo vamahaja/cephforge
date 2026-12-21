@@ -72,16 +72,38 @@ class VMNode:
         handlers; it should not raise on a double-delete.
     """
 
-    # These class-level annotations serve as documentation only.
-    ip_address: str
-    hostname: str
-    subnet: str
+    # Required writable attributes and read-only properties documented for
+    # subclasses. Read-only properties allow provider nodes to implement them
+    # with ``@property`` without violating attribute mutability checks.
     role: RolesContainer
-    no_of_volumes: int
     id: str
     ipv6_address: Optional[str]
     ipv6_subnet: Optional[str]
-    vmname: Optional[str]
+
+    @property
+    def ip_address(self) -> str:  # pragma: no cover
+        """Primary IPv4 address of the VM."""
+        raise NotImplementedError
+
+    @property
+    def hostname(self) -> str:  # pragma: no cover
+        """Hostname (or VM name) as reported by the cloud."""
+        raise NotImplementedError
+
+    @property
+    def subnet(self) -> str:  # pragma: no cover
+        """IPv4 network CIDR of the node."""
+        raise NotImplementedError
+
+    @property
+    def no_of_volumes(self) -> int:  # pragma: no cover
+        """Number of data volumes attached (beyond the boot disk)."""
+        raise NotImplementedError
+
+    @property
+    def vmname(self) -> Optional[str]:  # pragma: no cover
+        """VM name as displayed in the cloud console."""
+        raise NotImplementedError
 
     def delete(self) -> None:  # pragma: no cover
         """Tear down the VM (best-effort)."""

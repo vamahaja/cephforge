@@ -172,7 +172,7 @@ def setup_logger(
     except OSError as exc:
         raise LoggerInitializationError("Unable to open the log file") from exc
 
-    handlers = [file_handler]
+    handlers: list[logging.Handler] = [file_handler]
     if not disable_console_log:
         handlers.append(logging.StreamHandler(sys.stderr))
 

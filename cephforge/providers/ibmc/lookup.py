@@ -6,12 +6,14 @@ worst repeat one read-only query.
 """
 
 import threading
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Tuple, TypeVar, cast
 
 from cephforge.core.logger import get_logger
 from cephforge.providers.ibmc.api import IbmcApi, IbmcResourceNotFound
 
 logger = get_logger("providers.ibmc.lookup")
+
+T = TypeVar("T")
 
 
 class ResourceResolver:
@@ -23,11 +25,11 @@ class ResourceResolver:
         self._cache: Dict[Tuple[str, str], Any] = {}
         self._lock = threading.Lock()
 
-    def _cached(self, kind: str, name: str, finder: Callable[[], Any]) -> Any:
+    def _cached(self, kind: str, name: str, finder: Callable[[], T]) -> T:
         key = (kind, name)
         with self._lock:
             if key in self._cache:
-                return self._cache[key]
+                return cast(T, self._cache[key])
         value = finder()
         with self._lock:
             self._cache[key] = value

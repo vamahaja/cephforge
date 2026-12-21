@@ -281,6 +281,7 @@ class ResourceBuilder:
             "firmware": {"bootloader": {"efi": {"secureBoot": bool(secure_boot)}}},
         }
         if has_custom:
+            assert cpu is not None and memory is not None  # noqa: S101
             domain["cpu"] = {"cores": int(cpu)}
             domain["memory"] = {"guest": memory}
             domain["resources"] = domain_resources(int(cpu), memory)

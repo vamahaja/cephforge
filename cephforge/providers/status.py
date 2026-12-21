@@ -129,8 +129,8 @@ class ClusterStatus:
                 Cluster(name, nodes.values(), use_ipv6=self.inputs.use_ipv6)
             )
 
-        nodes = [node for cluster in self.clusters for node in cluster]
-        run_on_nodes(nodes, self._connect_node, "SSH connect")
+        all_nodes = [node for cluster in self.clusters for node in cluster]
+        run_on_nodes(all_nodes, self._connect_node, "SSH connect")
 
         builder = ClusterConfBuilder(
             str(self.found_run_id), self.inputs.provider, self.inputs.env
@@ -153,6 +153,7 @@ class ClusterStatus:
 
     def _prepare_output_dir(self) -> None:
         """Fail early when the output file cannot be written."""
+        assert self.inputs.output_cluster_conf is not None  # noqa: S101
         output_dir = Path(self.inputs.output_cluster_conf).parent
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
