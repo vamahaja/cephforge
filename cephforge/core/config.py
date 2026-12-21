@@ -570,8 +570,8 @@ def prepare_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
     return PreparedRun(topology, os_conf, credentials, ssh_pub_key)
 
 
-def prepare_destroy_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
-    """Load the YAML inputs and validate the topology for cluster destruction."""
+def prepare_topology_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
+    """Load the YAML inputs and validate the topology for status or destroy."""
     logger = get_logger("cli")
     topology = load_yaml_mapping(inputs.topology, "--topology")
     validate_conf(topology)

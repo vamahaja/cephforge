@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from cephforge.core.config import RunInputs
-from cephforge.core.exceptions import CephForgeError, ValidationError
-from cephforge.core.logger import LOG_FILE_NAME, generate_run_id, redact
+from cephforge.core.logger import LOG_FILE_NAME, generate_run_id
 from cephforge.providers.base import DestroyResult
 from cephforge.providers.factory import get_provider
+from cephforge.providers.runner import cluster_entries, format_failure_reason
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
@@ -100,23 +100,11 @@ class ClusterDestroyer:
 
     def _cluster_entries(self) -> List[Dict[str, Any]]:
         """Return the ``ceph-cluster`` mappings; names must be unique."""
-        entries = []
-        names = set()
-        for item in self.prepared.topology.get("globals") or []:
-            ceph_cluster = item.get("ceph-cluster", item)
-            name = ceph_cluster.get("name", "ceph")
-            if name in names:
-                raise ValidationError(f"The cluster name {name!r} is used twice.")
-            names.add(name)
-            entries.append(ceph_cluster)
-        return entries
+        return cluster_entries(self.prepared.topology, allow_unwrapped=True)
 
     def _report_failure(self, exc: Exception) -> None:
         """Log the details and print a message."""
-        if isinstance(exc, CephForgeError):
-            reason = redact(str(exc))
-        else:
-            reason = f"unexpected error ({type(exc).__name__})"
+        reason = format_failure_reason(exc)
         self.logger.error("Run failed: %s", reason)
         self.logger.debug("Failure details", exc_info=True)
         print(
