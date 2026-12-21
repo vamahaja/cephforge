@@ -367,13 +367,13 @@ class OcpVirtProvider(CloudProvider):
 
             for name in sorted_vms:
 
-                def check(_attempt: int) -> bool:
+                def check(_attempt: int, _name: str = name) -> bool:
                     return (
                         api.get_object(
                             KUBEVIRT_GROUP,
                             KUBEVIRT_VERSION,
                             VM_PLURAL,
-                            name,
+                            _name,
                             namespace=config.namespace,
                         )
                         is None
@@ -448,7 +448,7 @@ class OcpVirtProvider(CloudProvider):
         found_run, found = pick_run_nodes(runs, keys, run_id)
 
         nodes: Dict[str, OcpVirtNode] = {}
-        for key, node_dict in zip(keys, entries):
+        for key, node_dict in zip(keys, entries, strict=True):
             node = OcpVirtNode(
                 config,
                 api,

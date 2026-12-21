@@ -176,7 +176,7 @@ class SSHConnection:
             client.set_missing_host_key_policy(paramiko.RejectPolicy())
         else:
             _note_auto_accept_host_keys()
-            client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            client.set_missing_host_key_policy(paramiko.AutoAddPolicy())  # noqa: S507
         return client
 
     def connect(self) -> None:

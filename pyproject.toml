@@ -38,6 +38,7 @@ packages = ["cephforge"]
 # 2026-12-15; transitive pins are recorded in uv.lock.
 [dependency-groups]
 dev = [
+    "mypy==2.5.0",
     "pytest==9.2.0",
     "ruff==0.17.7",
     "yamllint==1.38.0",
@@ -48,9 +49,19 @@ target-version = "py312"
 extend-exclude = [".venv"]
 
 [tool.ruff.lint]
-# pycodestyle, pyflakes and isort (replaces flake8 and isort).
-select = ["E", "F", "W", "I"]
+# pycodestyle, pyflakes, isort, bugbear and bandit security checks.
+select = ["E", "F", "W", "I", "B", "S"]
 ignore = ["E402", "E741", "E731", "F522"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B018", "S101", "S105", "S106", "S107", "S108"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+files = ["cephforge"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
