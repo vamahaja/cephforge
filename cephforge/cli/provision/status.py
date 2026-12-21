@@ -11,37 +11,36 @@ go to the log file.
 
 import argparse
 import re
-import sys
 
-from cephforge.cli.exit_codes import (
-    EXIT_FAILURE,
-    EXIT_INTERRUPTED,
-    EXIT_USAGE,
+from cephforge.cli.provision.common import (
+    check_output_cluster_conf as _check_output_cluster_conf,
 )
-from cephforge.cli.provision.up import (
-    _ENV_RE,
-    _check_output_cluster_conf,
-    _custom_config_arg,
-    _require_file,
-    _validate_ocpvirt_namespace,
+from cephforge.cli.provision.common import (
+    custom_config_arg as _custom_config_arg,
+)
+from cephforge.cli.provision.common import (
+    execute_provision_command,
+    validate_env,
+    validate_ocpvirt_namespace,
+    validate_provider,
+)
+from cephforge.cli.provision.common import (
+    require_file as _require_file,
 )
 from cephforge.core.config import (
     RunInputs,
     expand_path,
     parse_custom_config,
     prepare_destroy_run,
+    provider_conf_dir,
     resolve_use_ipv6,
 )
-from cephforge.core.exceptions import CephForgeError, ValidationError
-from cephforge.core.logger import (
-    LOG_FILE_NAME,
-    LOG_LEVELS,
-    create_run_dir,
-    generate_run_id,
-    setup_logger,
-)
+from cephforge.core.exceptions import ValidationError
+from cephforge.core.logger import LOG_LEVELS
 from cephforge.providers.factory import registered_providers
 from cephforge.providers.status import ClusterStatus
+
+OCPVIRT_CONF_DIR = provider_conf_dir("ocpvirt")
 
 _RUN_ID_RE = re.compile(r"^[A-Za-z0-9]{1,32}$")
 
@@ -135,12 +134,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
         ValidationError: When an input is missing or the combination is
             unusable. Messages name options only, never file contents.
     """
-    provider = args.provider
-    if provider not in registered_providers():
-        supported = ", ".join(registered_providers())
-        raise ValidationError(
-            f"Unsupported provider. Supported providers are: {supported}"
-        )
+    provider = validate_provider(args.provider)
 
     topology = _require_file(args.topology, "--topology")
     credentials = _require_file(args.credentials, "--credentials")
@@ -151,12 +145,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
         {"--topology": topology, "--credentials": credentials},
     )
 
-    env = (args.env or "").replace(".", "-")
-    if not _ENV_RE.match(env):
-        raise ValidationError(
-            "--env must be 1-63 characters of letters, digits, '_', '-' "
-            "or '.', starting with a letter or digit."
-        )
+    env = validate_env(args.env)
 
     run_id = args.run_id
     if run_id is not None and not _RUN_ID_RE.match(run_id):
@@ -164,7 +153,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
 
     custom_config = parse_custom_config(args.custom_config)
     if provider == "ocpvirt":
-        _validate_ocpvirt_namespace(custom_config)
+        validate_ocpvirt_namespace(custom_config, conf_dir=OCPVIRT_CONF_DIR)
 
     ssh_private_key = None
     if args.ssh_private_key:
@@ -186,41 +175,14 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
 
 def run(args: argparse.Namespace) -> int:
     """Run ``provision status``; returns the exit code (see the module docstring)."""
-    try:
-        inputs = validate_inputs(args)
-    except ValidationError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return EXIT_USAGE
 
-    try:
-        run_id = generate_run_id()
-        run_dir = create_run_dir(run_id, args.log_dir)
-        logger = setup_logger(run_dir, args.log_level, args.disable_console_log)
-    except CephForgeError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return EXIT_USAGE if isinstance(exc, ValidationError) else EXIT_FAILURE
-
-    logger.info("Run id: %s, run directory: %s", run_id, run_dir)
-    try:
+    def _action(inputs: RunInputs, run_dir, logger, run_id: str) -> int:
         prepared = prepare_destroy_run(inputs, run_dir)
         return ClusterStatus(inputs, prepared, run_dir, logger, run_id).run()
-    except CephForgeError as exc:
-        logger.error("Run failed: %s", exc)
-        logger.debug("Details", exc_info=True)
-        if args.disable_console_log:
-            print(f"error: {exc}", file=sys.stderr)
-        return EXIT_USAGE if isinstance(exc, ValidationError) else EXIT_FAILURE
-    except KeyboardInterrupt:
-        logger.error("Run interrupted")
-        print(f"Interrupted. See {run_dir / LOG_FILE_NAME}", file=sys.stderr)
-        return EXIT_INTERRUPTED
-    except Exception as exc:
-        logger.error("Run failed: unexpected error (%s)", type(exc).__name__)
-        logger.debug("Details", exc_info=True)
-        print(
-            "error: the run failed unexpectedly; see "
-            f"{run_dir / LOG_FILE_NAME} (re-run with --log-level debug for "
-            "details).",
-            file=sys.stderr,
-        )
-        return EXIT_FAILURE
+
+    return execute_provision_command(
+        args,
+        validate_inputs,
+        _action,
+        interrupt_message="Interrupted. See {log_file}",
+    )

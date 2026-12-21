@@ -8,7 +8,7 @@ import yaml
 
 from cephforge import cli
 from cephforge.cli import exit_codes
-from cephforge.cli.provision import up
+from cephforge.cli.provision import common, up
 from cephforge.core import logger as log
 from cephforge.core.exceptions import NodeError, ValidationError
 from cephforge.providers import factory
@@ -253,7 +253,7 @@ class TestValidateInputs:
             up.validate_inputs(cli.build_parser().parse_args(argv))
 
     def test_output_dir_not_writable(self, tmp_path, files, monkeypatch):
-        monkeypatch.setattr(up.os, "access", lambda *a, **k: False)
+        monkeypatch.setattr(common.os, "access", lambda *a, **k: False)
         with pytest.raises(ValidationError, match="not writable"):
             self.validate(tmp_path, files)
 
