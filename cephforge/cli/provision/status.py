@@ -31,7 +31,7 @@ from cephforge.core.config import (
     RunInputs,
     expand_path,
     parse_custom_config,
-    prepare_destroy_run,
+    prepare_topology_run,
     provider_conf_dir,
     resolve_use_ipv6,
 )
@@ -177,7 +177,7 @@ def run(args: argparse.Namespace) -> int:
     """Run ``provision status``; returns the exit code (see the module docstring)."""
 
     def _action(inputs: RunInputs, run_dir, logger, run_id: str) -> int:
-        prepared = prepare_destroy_run(inputs, run_dir)
+        prepared = prepare_topology_run(inputs, run_dir)
         return ClusterStatus(inputs, prepared, run_dir, logger, run_id).run()
 
     return execute_provision_command(

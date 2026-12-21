@@ -22,7 +22,7 @@ from cephforge.cli.provision.common import (
 from cephforge.core.config import (
     RunInputs,
     parse_custom_config,
-    prepare_destroy_run,
+    prepare_topology_run,
     provider_conf_dir,
 )
 from cephforge.core.logger import LOG_LEVELS
@@ -116,7 +116,7 @@ def run(args: argparse.Namespace) -> int:
     """Run ``provision destroy``; returns the exit code."""
 
     def _action(inputs: RunInputs, run_dir, logger, run_id: str) -> int:
-        prepared = prepare_destroy_run(inputs, run_dir)
+        prepared = prepare_topology_run(inputs, run_dir)
         dry_run = getattr(args, "dry_run", False)
         return ClusterDestroyer(
             inputs, prepared, run_dir, logger, run_id, dry_run=dry_run

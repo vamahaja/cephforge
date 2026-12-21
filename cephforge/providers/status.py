@@ -12,30 +12,28 @@ Nothing is created, changed or deleted: the systems of a previous
 """
 
 import logging
-import os
-import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from cephforge.core.bootstrap import CEPH_USER, ROOT_USER
 from cephforge.core.cluster_conf import ClusterConfBuilder
 from cephforge.core.config import RunInputs
-from cephforge.core.exceptions import CephForgeError, ValidationError
-from cephforge.core.logger import LOG_FILE_NAME, generate_run_id, redact
+from cephforge.core.logger import LOG_FILE_NAME, generate_run_id
 from cephforge.core.models import Cluster, ClusterNode
 from cephforge.core.ssh import run_on_nodes
 from cephforge.providers.base import to_cluster_nodes
 from cephforge.providers.factory import get_provider
+from cephforge.providers.runner import (
+    close_clusters,
+    cluster_entries,
+    connect_node,
+    format_failure_reason,
+    prepare_output_dir,
+)
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
-
-# The users of the nodes once ``provision up`` has authorized the regular key
-# (OneCloud nodes are first reached with a bootstrap key, only by ``up``).
-CEPH_USER = "cephuser"
-ROOT_USER = "root"
-
-_HOSTNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
 
 
 class ClusterStatus:
@@ -140,32 +138,12 @@ class ClusterStatus:
 
     def _cluster_entries(self) -> List[Dict[str, Any]]:
         """Return the ``ceph-cluster`` mappings; names must be unique."""
-        entries = []
-        names = set()
-        for item in self.prepared.topology.get("globals") or []:
-            ceph_cluster = item["ceph-cluster"]
-            name = ceph_cluster.get("name", "ceph")
-            if name in names:
-                raise ValidationError(f"The cluster name {name!r} is used twice.")
-            names.add(name)
-            entries.append(ceph_cluster)
-        return entries
+        return cluster_entries(self.prepared.topology)
 
     def _prepare_output_dir(self) -> None:
         """Fail early when the output file cannot be written."""
         assert self.inputs.output_cluster_conf is not None  # noqa: S101
-        output_dir = Path(self.inputs.output_cluster_conf).parent
-        try:
-            output_dir.mkdir(parents=True, exist_ok=True)
-        except OSError:
-            self.logger.debug("Cannot create the output directory", exc_info=True)
-            raise ValidationError(
-                "The directory of --output-cluster-conf cannot be created."
-            ) from None
-        if not os.access(output_dir, os.W_OK | os.X_OK):
-            raise ValidationError(
-                "The directory of --output-cluster-conf is not writable."
-            )
+        prepare_output_dir(self.inputs.output_cluster_conf, self.logger)
 
     def _protected_paths(self) -> List[Path]:
         """Input files that the cluster-conf must never overwrite."""
@@ -176,33 +154,15 @@ class ClusterStatus:
 
     def _connect_node(self, node: ClusterNode) -> None:
         """Connect as cephuser and root and adopt the hostname the node reports."""
-        node.connect(root=True)
-        out, _, _ = node.exec_command("hostname")
-        hostname = (out.strip().splitlines() or [""])[0].strip()
-        if _HOSTNAME_RE.match(hostname):
-            node.hostname = hostname
-        else:
-            self.logger.warning(
-                "Node %s reported an unusable hostname; keeping %s",
-                node.id,
-                node.hostname,
-            )
+        connect_node(node, self.logger)
 
     def _close(self) -> None:
         """Close every SSH connection; never raises."""
-        for cluster in self.clusters:
-            for node in cluster:
-                try:
-                    node.close()
-                except Exception:
-                    self.logger.debug("Closing a connection failed", exc_info=True)
+        close_clusters(self.clusters, self.logger)
 
     def _report_failure(self, exc: Exception) -> None:
         """Log the details and print a generic message."""
-        if isinstance(exc, CephForgeError):
-            reason = redact(str(exc))
-        else:
-            reason = f"unexpected error ({type(exc).__name__})"
+        reason = format_failure_reason(exc)
         self.logger.error("Run failed: %s", reason)
         self.logger.debug("Failure details", exc_info=True)
         print(
