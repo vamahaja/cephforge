@@ -206,7 +206,8 @@ class ClusterConfBuilder:
             self.max_workers,
         )
         return {
-            (name, node.id): volumes for (name, node), volumes in zip(entries, results)
+            (name, node.id): volumes
+            for (name, node), volumes in zip(entries, results, strict=True)
         }
 
     def build(

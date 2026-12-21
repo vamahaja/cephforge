@@ -322,9 +322,9 @@ class IbmcProvider(CloudProvider):
             inst_id = str(inst.get("id", ""))
             name = inst.get("name", inst_id)
 
-            def gone(_attempt: int) -> bool:
+            def gone(_attempt: int, _inst_id: str = inst_id) -> bool:
                 try:
-                    return api.get_instance(inst_id) is None
+                    return api.get_instance(_inst_id) is None
                 except IbmcApiError:
                     return False
 
