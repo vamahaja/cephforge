@@ -42,26 +42,6 @@ class RunInputs:
     use_ipv6: bool = False
     strict_host_key_checking: bool = False
 
-    @property
-    def cloud(self) -> str:
-        return self.provider
-
-    @property
-    def cluster_conf(self) -> Path:
-        return self.topology
-
-    @property
-    def vm_conf(self) -> Optional[Path]:
-        return self.os_conf
-
-    @property
-    def instances_name(self) -> str:
-        return self.env
-
-    @property
-    def cloud_cred(self) -> Path:
-        return self.credentials
-
 
 def provider_conf_dir(provider: str) -> Path:
     """Return the directory of the ``<name>.yaml`` files of ``provider``.
@@ -553,18 +533,6 @@ class PreparedRun:
     os_conf: Dict[str, Any]
     credentials: Dict[str, Any]
     ssh_pub_key: Optional[str]
-
-    @property
-    def conf(self) -> Dict[str, Any]:
-        return self.topology
-
-    @property
-    def vm_conf(self) -> Dict[str, Any]:
-        return self.os_conf
-
-    @property
-    def cloud_cred(self) -> Dict[str, Any]:
-        return self.credentials
 
 
 def prepare_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:

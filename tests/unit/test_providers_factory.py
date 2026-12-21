@@ -8,7 +8,6 @@ from cephforge.providers.factory import (
     _REGISTRY,
     get_provider,
     register_provider,
-    registered_clouds,
     registered_providers,
 )
 from cephforge.providers.ibmc import IbmcProvider
@@ -16,21 +15,18 @@ from cephforge.providers.ocpvirt import OcpVirtProvider
 from cephforge.providers.onecloud import OnecloudProvider
 
 
-class TestRegisteredClouds:
+class TestRegisteredProviders:
     def test_ibmc_registered(self):
         assert "ibmc" in registered_providers()
-        assert "ibmc" in registered_clouds()
 
     def test_ocpvirt_registered(self):
         assert "ocpvirt" in registered_providers()
-        assert "ocpvirt" in registered_clouds()
 
     def test_onecloud_registered(self):
-        assert "onecloud" in registered_clouds()
+        assert "onecloud" in registered_providers()
 
     def test_aws_not_registered(self):
         assert "aws" not in registered_providers()
-        assert "aws" not in registered_clouds()
 
     def test_sorted_order(self):
         providers = registered_providers()
@@ -39,15 +35,15 @@ class TestRegisteredClouds:
 
 class TestGetProvider:
     def test_ibmc_returns_ibmc_provider(self):
-        p = get_provider("ibmc", cloud_cred={"globals": {}})
+        p = get_provider("ibmc", credentials={"globals": {}})
         assert isinstance(p, IbmcProvider)
 
     def test_ocpvirt_returns_ocpvirt_provider(self):
-        p = get_provider("ocpvirt", cloud_cred={"globals": {}})
+        p = get_provider("ocpvirt", credentials={"globals": {}})
         assert isinstance(p, OcpVirtProvider)
 
     def test_onecloud_returns_onecloud_provider(self):
-        p = get_provider("onecloud", cloud_cred={"globals": {}})
+        p = get_provider("onecloud", credentials={"globals": {}})
         assert isinstance(p, OnecloudProvider)
 
     def test_unsupported_cloud_raises(self):
@@ -70,20 +66,18 @@ class TestGetProvider:
         assert "ocpvirt" in msg
         assert "onecloud" in msg
 
-    def test_cloud_cred_forwarded(self):
+    def test_credentials_forwarded(self):
         cred = {"globals": {"ibm-credentials": {"access-key": "k"}}}
         p = get_provider("ibmc", credentials=cred)
         assert p.cloud_cred == cred
-        p2 = get_provider("ibmc", cloud_cred=cred)
-        assert p2.cloud_cred == cred
 
     def test_custom_config_forwarded(self):
         cfg = {"ibmc_spawn_interval": "2.0"}
         p = get_provider("ibmc", custom_config=cfg)
         assert p.custom_config == cfg
 
-    def test_none_cloud_cred_becomes_empty_dict(self):
-        p = get_provider("ibmc", cloud_cred=None)
+    def test_none_credentials_becomes_empty_dict(self):
+        p = get_provider("ibmc", credentials=None)
         assert p.cloud_cred == {}
 
     def test_none_custom_config_becomes_empty_dict(self):
