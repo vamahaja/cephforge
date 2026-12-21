@@ -56,10 +56,12 @@ the [README](README.md) for details.
 ## Validation
 
 Run the relevant checks for any code you change before considering work
-complete. Use Python 3.12 and [uv](https://docs.astral.sh/uv/):
+complete. CI runs these checks in `.github/workflows/ci.yml` on pushes to `main`
+and pull requests. Use Python 3.12 and [uv](https://docs.astral.sh/uv/):
 
 ```
-uv sync
+uv lock --check
+uv sync --frozen
 ```
 
 Then run, from the repository root:
@@ -68,14 +70,18 @@ Then run, from the repository root:
 uv run pytest tests
 uv run ruff check
 uv run ruff format --check --diff .
+uv run mypy
 uv run yamllint -d relaxed --no-warnings .
 uv run cephforge --help
 uv run cephforge provision up --help
 uv run cephforge provision destroy --help
 uv run cephforge provision status --help
 uv run cephforge manifest list --help
-uv lock --check
 ```
+
+Ruff (`[tool.ruff.lint]` in `pyproject.toml`) enables `E`, `F`, `W`, `I`,
+`B` (bugbear), and `S` (bandit security) rules with test-specific
+`per-file-ignores`; mypy checks `cephforge/` with Python 3.12.
 
 Pin new dependencies to verified latest stable versions in `pyproject.toml`
 and refresh the lock with `uv lock`.
