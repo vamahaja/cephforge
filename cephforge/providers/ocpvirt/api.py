@@ -11,7 +11,7 @@ classes; its sleep and clock functions are injectable for tests.
 """
 
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from kubernetes import client
 
@@ -128,22 +128,28 @@ class KubeApi:
         operation = f"get {plural}"
         try:
             if namespace is None:
-                return self._call(
+                return cast(
+                    Optional[Dict[str, Any]],
+                    self._call(
+                        operation,
+                        self.custom_api.get_cluster_custom_object,
+                        group=group,
+                        version=version,
+                        plural=plural,
+                        name=name,
+                    ),
+                )
+            return cast(
+                Optional[Dict[str, Any]],
+                self._call(
                     operation,
-                    self.custom_api.get_cluster_custom_object,
+                    self.custom_api.get_namespaced_custom_object,
                     group=group,
                     version=version,
+                    namespace=namespace,
                     plural=plural,
                     name=name,
-                )
-            return self._call(
-                operation,
-                self.custom_api.get_namespaced_custom_object,
-                group=group,
-                version=version,
-                namespace=namespace,
-                plural=plural,
-                name=name,
+                ),
             )
         except KubeApiError as exc:
             if exc.status == 404:

@@ -19,7 +19,7 @@ clock functions are injectable for tests.
 import hashlib
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 from urllib.parse import parse_qs, urlsplit
 
 from ibm_cloud_networking_services import DnsSvcsV1
@@ -328,7 +328,9 @@ class IbmcApi:
 
     def get_subnet(self, subnet_id: str) -> Dict[str, Any]:
         """Return one subnet."""
-        return self._result("get subnet", self._vpc.get_subnet, subnet_id)
+        return cast(
+            Dict[str, Any], self._result("get subnet", self._vpc.get_subnet, subnet_id)
+        )
 
     def list_instances(
         self,
@@ -357,12 +359,18 @@ class IbmcApi:
 
     def create_instance(self, prototype: Dict[str, Any]) -> Dict[str, Any]:
         """Create an instance; ``prototype`` may hold user data (not logged)."""
-        return self._result("create instance", self._vpc.create_instance, prototype)
+        return cast(
+            Dict[str, Any],
+            self._result("create instance", self._vpc.create_instance, prototype),
+        )
 
     def get_instance(self, instance_id: str) -> Optional[Dict[str, Any]]:
         """Return an instance, None on HTTP 404."""
         try:
-            return self._result("get instance", self._vpc.get_instance, instance_id)
+            return cast(
+                Optional[Dict[str, Any]],
+                self._result("get instance", self._vpc.get_instance, instance_id),
+            )
         except IbmcApiError as exc:
             if exc.status == 404:
                 return None

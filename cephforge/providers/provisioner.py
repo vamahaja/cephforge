@@ -133,6 +133,7 @@ class Provisioner:
 
     def _prepare_output_dir(self) -> None:
         """Fail before anything is created when the output file cannot be written."""
+        assert self.inputs.output_cluster_conf is not None  # noqa: S101
         output_dir = Path(self.inputs.output_cluster_conf).parent
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
@@ -148,11 +149,9 @@ class Provisioner:
 
     def _protected_paths(self) -> List[Path]:
         """Input files that the cluster-conf must never overwrite."""
-        paths = [
-            self.inputs.topology,
-            self.inputs.os_conf,
-            self.inputs.credentials,
-        ]
+        paths: List[Path] = [self.inputs.topology, self.inputs.credentials]
+        if self.inputs.os_conf:
+            paths.append(self.inputs.os_conf)
         for optional in (self.inputs.ssh_private_key, self.inputs.ssh_pub_key):
             if optional:
                 paths.append(optional)

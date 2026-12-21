@@ -90,7 +90,7 @@ def get_provider(
         raise UnsupportedCloudError(
             f"{detail} Supported providers: {', '.join(supported)}."
         )
-    return cls(
+    return cls(  # type: ignore[call-arg]
         cloud_cred=credentials or {},
         custom_config=custom_config or {},
         **kwargs,

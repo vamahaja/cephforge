@@ -192,7 +192,7 @@ class OcpVirtCustomConfig:
                 "ocpvirt_memory; omit the profile when using custom resources."
             )
 
-        common = dict(
+        common: Dict[str, Any] = dict(
             namespace_name=str(namespace_name) if namespace_name else None,
             pvc_batch_size=_int_option(
                 overrides, "pvc_batch_size", DEFAULT_PVC_BATCH_SIZE

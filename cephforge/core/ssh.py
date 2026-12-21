@@ -277,6 +277,7 @@ class SSHConnection:
         self.connect()
         channel = None
         try:
+            assert self._client is not None  # noqa: S101 - guaranteed by connect()
             transport = self._client.get_transport()
             channel = transport.open_session(timeout=self.connect_timeout)
             channel.exec_command(cmd)

@@ -338,8 +338,8 @@ def run_in_batches(
 
     if all_errors:
         lines = []
-        for idx, item, exc in all_errors:
-            lines.append(f"  item[{idx}] ({item!r}): {type(exc).__name__}: {exc}")
+        for idx, item, err in all_errors:
+            lines.append(f"  item[{idx}] ({item!r}): {type(err).__name__}: {err}")
         raise NodeError(
             f"{len(all_errors)} worker(s) failed in run_in_batches:\n"
             + "\n".join(lines)
@@ -348,7 +348,7 @@ def run_in_batches(
     return results
 
 
-__all__: Iterable[str] = [
+__all__: Sequence[str] = [
     "run_in_batches",
     "generate_node_name",
     "sanitize_hostname_part",

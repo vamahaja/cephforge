@@ -108,7 +108,7 @@ def _setup_logging(level_name: str) -> None:
 def render(records: list, output: str) -> str:
     """Return ``records`` (a list of dicts) as JSON or YAML text."""
     if output == "yaml":
-        return yaml.safe_dump(records, sort_keys=False, default_flow_style=False)
+        return str(yaml.safe_dump(records, sort_keys=False, default_flow_style=False))
     return json.dumps(records, indent=2) + "\n"
 
 

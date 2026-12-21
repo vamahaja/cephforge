@@ -133,6 +133,7 @@ def apply_vm_profile(
     checked against the cluster instance types.
     """
     if custom.custom_sizing:
+        assert custom.cpu is not None  # noqa: S101
         quota.validate_limitrange(int(custom.cpu), str(custom.memory))
         logger.info(
             "Using OCP Virt custom resources: guest cpu=%s memory=%s, "
