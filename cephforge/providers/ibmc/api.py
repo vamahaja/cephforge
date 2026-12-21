@@ -17,7 +17,6 @@ clock functions are injectable for tests.
 """
 
 import hashlib
-import logging
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -31,9 +30,10 @@ from ibm_vpc import VpcV1
 from requests.exceptions import RequestException
 
 from cephforge.core.exceptions import ProviderError, ValidationError
+from cephforge.core.logger import get_logger
 from cephforge.providers.ibmc.config import DEFAULT_DNS_SERVICE_URL, IbmcConfig
 
-logger = logging.getLogger("cephforge.providers.ibmc.api")
+logger = get_logger("providers.ibmc.api")
 
 # HTTP status IBM Cloud returns when the API rate limit is hit, the number of
 # blind (backoff) attempts a rate-limited call gets, and the maximum total time

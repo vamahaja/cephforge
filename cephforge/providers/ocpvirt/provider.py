@@ -15,7 +15,6 @@ are deleted again. VMs that were created successfully and any pre-existing
 resources are never deleted by this method.
 """
 
-import logging
 import threading
 import time
 from dataclasses import dataclass, field
@@ -24,6 +23,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from cephforge.core.config import load_yaml_mapping
 from cephforge.core.exceptions import NodeError, ProviderError, ValidationError
+from cephforge.core.logger import get_logger
 from cephforge.core.models import RolesContainer
 from cephforge.providers.base import CloudProvider, DestroyResult, SSHSettings
 from cephforge.providers.common import (
@@ -68,7 +68,7 @@ from cephforge.providers.ocpvirt.volumes import (
     DataVolumeManager,
 )
 
-logger = logging.getLogger("cephforge.providers.ocpvirt.provider")
+logger = get_logger("providers.ocpvirt.provider")
 
 SSH_USERNAME = "cephuser"
 RETRY_EXCEPTIONS = (NodeError, ProviderError)

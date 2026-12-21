@@ -11,13 +11,13 @@ for each built-in provider.  Third-party providers can call
 :func:`register_provider` after importing this module.
 """
 
-import logging
 from typing import Any, Dict, Optional, Type
 
 from cephforge.core.exceptions import UnsupportedCloudError
+from cephforge.core.logger import get_logger
 from cephforge.providers.base import CloudProvider
 
-logger = logging.getLogger("cephforge.providers.factory")
+logger = get_logger("providers.factory")
 
 # Cloud name → provider class
 _REGISTRY: Dict[str, Type[CloudProvider]] = {}

@@ -10,16 +10,16 @@ messages; details go to the debug log only.
 classes; its sleep and clock functions are injectable for tests.
 """
 
-import logging
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from kubernetes import client
 
 from cephforge.core.exceptions import ProviderError
+from cephforge.core.logger import get_logger
 from cephforge.providers.ocpvirt.config import OcpVirtConfig
 
-logger = logging.getLogger("cephforge.providers.ocpvirt.api")
+logger = get_logger("providers.ocpvirt.api")
 
 # (connect, read) timeouts in seconds applied to every API request.
 REQUEST_TIMEOUT: Tuple[int, int] = (10, 120)

@@ -9,10 +9,10 @@ deleted: a DataVolume with the same name that this run did not create is
 reported as an error and left untouched.
 """
 
-import logging
 from typing import Any, Iterable, Optional
 
 from cephforge.core.exceptions import NodeError
+from cephforge.core.logger import get_logger
 from cephforge.providers.ocpvirt.api import (
     POLL_INTERVAL,
     POLL_TIMEOUT,
@@ -29,7 +29,7 @@ from cephforge.providers.ocpvirt.resources import (
     ResourceBuilder,
 )
 
-logger = logging.getLogger("cephforge.providers.ocpvirt.volumes")
+logger = get_logger("providers.ocpvirt.volumes")
 
 DATAVOLUME_PLURAL = "datavolumes"
 PRECREATED_LABEL = f"{APP_LABEL}/precreated-volume"

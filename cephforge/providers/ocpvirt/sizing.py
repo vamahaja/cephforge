@@ -1,10 +1,10 @@
 """VM configuration and node validation and VM sizing (profile or cpu+memory)."""
 
-import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional
 
 from cephforge.core.exceptions import NodeError, ProviderError, ValidationError
+from cephforge.core.logger import get_logger
 from cephforge.providers.ocpvirt.api import KubeApi
 from cephforge.providers.ocpvirt.config import (
     OcpVirtConfig,
@@ -18,7 +18,7 @@ from cephforge.providers.ocpvirt.resources import (
     domain_resources,
 )
 
-logger = logging.getLogger("cephforge.providers.ocpvirt.sizing")
+logger = get_logger("providers.ocpvirt.sizing")
 
 
 @dataclass(frozen=True)

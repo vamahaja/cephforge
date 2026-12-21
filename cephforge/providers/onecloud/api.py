@@ -19,7 +19,6 @@ and field spellings (``vmname``, ``vmName``, ...).
 clock functions are injectable for tests.
 """
 
-import logging
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence
 from urllib.parse import quote
@@ -29,9 +28,10 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from cephforge.core.exceptions import ProviderError
+from cephforge.core.logger import get_logger
 from cephforge.providers.onecloud.config import OnecloudConfig
 
-logger = logging.getLogger("cephforge.providers.onecloud.api")
+logger = get_logger("providers.onecloud.api")
 
 # (connect, read) timeout in seconds of every request.
 REQUEST_TIMEOUT = (15, 120)

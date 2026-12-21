@@ -18,7 +18,6 @@ here instead of in a provider-specific module.
     module.
 """
 
-import logging
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -38,8 +37,9 @@ from typing import (
 )
 
 from cephforge.core.exceptions import NodeError, ValidationError
+from cephforge.core.logger import get_logger
 
-logger = logging.getLogger("cephforge.providers.common")
+logger = get_logger("providers.common")
 
 T = TypeVar("T")
 
@@ -313,23 +313,28 @@ def run_in_batches(
             len(batch),
             batch_size,
         )
-        with ThreadPoolExecutor(max_workers=len(batch)) as pool:
+        pool = ThreadPoolExecutor(max_workers=len(batch))
+        interrupted = False
+        try:
             future_to_idx: dict = {
                 pool.submit(worker_fn, item): (start + idx)
                 for idx, item in enumerate(batch)
             }
-            try:
-                for future in as_completed(future_to_idx):
-                    global_idx = future_to_idx[future]
-                    try:
-                        results[global_idx] = future.result()
-                    except (KeyboardInterrupt, SystemExit):
-                        raise
-                    except Exception as exc:
-                        all_errors.append((global_idx, items[global_idx], exc))
-            except (KeyboardInterrupt, SystemExit):
-                pool.shutdown(wait=False, cancel_futures=True)
-                raise
+            for future in as_completed(future_to_idx):
+                global_idx = future_to_idx[future]
+                try:
+                    results[global_idx] = future.result()
+                except (KeyboardInterrupt, SystemExit):
+                    raise
+                except Exception as exc:
+                    all_errors.append((global_idx, items[global_idx], exc))
+        except (KeyboardInterrupt, SystemExit):
+            interrupted = True
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+        finally:
+            if not interrupted:
+                pool.shutdown(wait=True)
 
     if all_errors:
         lines = []

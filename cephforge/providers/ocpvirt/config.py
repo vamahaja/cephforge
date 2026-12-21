@@ -18,7 +18,6 @@ Secrets (token, CA data) are kept out of ``repr`` and error messages.
 import base64
 import binascii
 import ipaddress
-import logging
 import os
 import re
 from dataclasses import dataclass, field
@@ -28,8 +27,9 @@ from urllib.parse import urlsplit
 
 from cephforge.core.config import load_yaml_mapping, provider_conf_dir
 from cephforge.core.exceptions import ValidationError
+from cephforge.core.logger import get_logger
 
-logger = logging.getLogger("cephforge.providers.ocpvirt.config")
+logger = get_logger("providers.ocpvirt.config")
 
 # conf/providers/ocpvirt (packaged with the wheel).
 DEFAULT_CONF_DIR = provider_conf_dir("ocpvirt")

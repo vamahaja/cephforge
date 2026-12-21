@@ -5,14 +5,14 @@ The values of the credentials, the custom config and the VM configuration are
 nearest available one is used and the choice is logged.
 """
 
-import logging
 import re
 from typing import Any, Dict, Iterable, List, Optional
 
 from cephforge.core.exceptions import ValidationError
+from cephforge.core.logger import get_logger
 from cephforge.providers.onecloud.api import OnecloudApi, OnecloudApiError
 
-logger = logging.getLogger("cephforge.providers.onecloud.lookup")
+logger = get_logger("providers.onecloud.lookup")
 
 # Maps the ``os`` of the VM configuration to the value the images API accepts
 # (AIX, CentOS, RedHat, SuSE, Ubuntu, Windows).

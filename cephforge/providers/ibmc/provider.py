@@ -15,7 +15,6 @@ Instances that were created successfully and any pre-existing resources are
 never deleted by this method; a name that already exists is an error.
 """
 
-import logging
 import threading
 import time
 from pathlib import Path
@@ -23,6 +22,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from cephforge.core.config import load_yaml_mapping
 from cephforge.core.exceptions import NodeError, ProviderError, ValidationError
+from cephforge.core.logger import get_logger
 from cephforge.core.models import RolesContainer
 from cephforge.providers.base import CloudProvider, DestroyResult, SSHSettings
 from cephforge.providers.common import (
@@ -46,7 +46,7 @@ from cephforge.providers.ibmc.plan import (
     validate_vm_conf,
 )
 
-logger = logging.getLogger("cephforge.providers.ibmc.provider")
+logger = get_logger("providers.ibmc.provider")
 
 SSH_USERNAME = "cephuser"
 RETRY_EXCEPTIONS = (NodeError, ProviderError)

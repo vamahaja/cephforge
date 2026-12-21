@@ -415,13 +415,17 @@ def run_on_nodes(
     results: List[Any] = [None] * len(nodes)
     failures: List[str] = []
     done = 0
-    with ThreadPoolExecutor(max_workers=workers) as pool:
+    pool = ThreadPoolExecutor(max_workers=workers)
+    interrupted = False
+    try:
         futures = {pool.submit(fn, node): i for i, node in enumerate(nodes)}
         for future in as_completed(futures):
             index = futures[future]
             node = nodes[index]
             try:
                 results[index] = future.result()
+            except (KeyboardInterrupt, SystemExit):
+                raise
             except Exception as err:
                 reason = (
                     str(err) if isinstance(err, CephForgeError) else type(err).__name__
@@ -433,6 +437,13 @@ def run_on_nodes(
                 done += 1
                 if done % PROGRESS_INTERVAL == 0:
                     log.info("%s: %d/%d nodes done", label, done, len(nodes))
+    except (KeyboardInterrupt, SystemExit):
+        interrupted = True
+        pool.shutdown(wait=False, cancel_futures=True)
+        raise
+    finally:
+        if not interrupted:
+            pool.shutdown(wait=True)
     if failures:
         raise NodeError(
             f"{label} failed on {len(failures)} of {len(nodes)} nodes: "
