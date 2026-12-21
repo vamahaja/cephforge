@@ -5,11 +5,12 @@ from typing import List, Optional
 
 from cephforge.cli import manifest, provision
 from cephforge.cli.exit_codes import EXIT_USAGE
+from cephforge.cli.parser import CephForgeParser
 
 
 def build_parser() -> argparse.ArgumentParser:
     """Return the top-level parser with one sub-command per tool."""
-    parser = argparse.ArgumentParser(
+    parser = CephForgeParser(
         prog="cephforge",
         description="Ceph cluster deployment tools used for testing.",
     )
