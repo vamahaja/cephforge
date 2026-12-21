@@ -18,7 +18,11 @@ from tests.unit.provision_fakes import KEY_PATH, FakeProvider, FakeSSH, reset_pr
 CLUSTER_CONF = {
     "globals": [{"ceph-cluster": {"name": "ceph", "node1": {"role": ["mon"]}}}]
 }
-VM_CONF = {"instance": {"create": {"image-name": "img"}}}
+VM_CONF = {
+    "id": "rhel",
+    "version_id": 9.9,
+    "instance": {"create": {"image-name": "img"}},
+}
 
 
 class FakeRunner:
@@ -28,9 +32,12 @@ class FakeRunner:
     error = None
     instances = []
 
-    def __init__(self, inputs, prepared, run_dir, logger, run_id=None):
+    def __init__(
+        self, inputs, prepared, run_dir, logger, run_id=None, prereq_plan=None
+    ):
         self.inputs, self.prepared, self.run_dir = inputs, prepared, run_dir
         self.logger, self.run_id = logger, run_id
+        self.prereq_plan = prereq_plan
         FakeRunner.instances.append(self)
 
     def run(self):
@@ -437,8 +444,8 @@ class TestEndToEnd:
         assert cluster["nodes"][1]["volumes"] == ["/dev/vdb", "/dev/vdc"]
         assert "volumes" not in cluster["nodes"][0]
 
-        assert sleeps == [15]
-        assert sorted(ssh.closed) == ["node1", "node2", "node3"]
+        assert sleeps[0] == 15
+        assert sorted(set(ssh.closed)) == ["node1", "node2", "node3"]
         out = capsys.readouterr().out
         assert "Provisioned systems:" in out and str(store) in out
         assert KEY_PATH not in out

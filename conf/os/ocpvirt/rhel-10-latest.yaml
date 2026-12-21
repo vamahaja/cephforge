@@ -7,6 +7,13 @@
 
 version_id: "10"
 id: rhel
+repos:
+  cdn:
+    - rhel-10-for-x86_64-appstream-rpms
+    - rhel-10-for-x86_64-baseos-rpms
+  stage:
+    - rhel-10-for-x86_64-appstream-rpms
+    - rhel-10-for-x86_64-baseos-rpms
 instance:
   create:
     image-name: datasource://rhel10
