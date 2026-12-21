@@ -21,6 +21,7 @@ from cephforge.core.config import (
     expand_path,
     parse_custom_config,
     prepare_destroy_run,
+    provider_conf_dir,
 )
 from cephforge.core.exceptions import CephForgeError, ValidationError
 from cephforge.core.logger import (
@@ -33,9 +34,7 @@ from cephforge.core.logger import (
 from cephforge.providers.destroyer import ClusterDestroyer
 from cephforge.providers.factory import registered_providers
 
-OCPVIRT_CONF_DIR = (
-    Path(__file__).resolve().parents[3] / "conf" / "providers" / "ocpvirt"
-)
+OCPVIRT_CONF_DIR = provider_conf_dir("ocpvirt")
 
 _NAMESPACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")
 _ENV_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")

@@ -33,9 +33,6 @@ WIN_ISCSI_ROLE = "win-iscsi-clients"
 # their class (e.g. 75 for OneCloud).
 DEFAULT_POST_CREATE_WAIT = 15
 
-# Default wait (seconds) between VM creation and first SSH attempt.
-DEFAULT_POST_CREATE_WAIT = 15
-
 
 class VMNode:
     """Structural contract for provider VM objects.
@@ -144,13 +141,13 @@ class DestroyResult:
 class CloudProvider(ABC):
     """Abstract base class for all cloud providers.
 
-    Sub-tasks 5–7 implement ``OcpVirtProvider``, ``IbmcProvider`` and
-    ``OneCloudProvider`` as concrete subclasses.
+    Concrete subclasses implement the providers (for example ``OcpVirtProvider``,
+    ``IbmcProvider`` and ``OnecloudProvider``).
 
     Class attributes
     ----------------
     name : str
-        Cloud name as used by ``--cloud`` (e.g. ``"ibmc"``, ``"ocpvirt"``).
+        Provider name as used by ``--provider`` (e.g. ``"ibmc"``, ``"ocpvirt"``).
     post_create_wait_seconds : int
         Seconds to wait after VM creation before attempting SSH.
         Defaults to :data:`DEFAULT_POST_CREATE_WAIT` (15 s).

@@ -75,7 +75,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help="Environment name used for the instances ('.' is replaced by '-').",
     )
 
-    parser.add_argument(
+    required.add_argument(
         "--credentials",
         required=True,
         metavar="FILE",
