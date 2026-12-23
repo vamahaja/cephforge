@@ -211,7 +211,7 @@ class TestFromSources:
 
     def test_ssh_key_path_optional(self):
         cred = make_cloud_cred()
-        del cred["globals"]["ibm-credentials"]["private_key_path"]
+        del cred["provider"]["ibmc"]["private_key_path"]
         assert self.build(cred).private_key_path == ""
 
     def test_fingerprints(self):
@@ -219,20 +219,40 @@ class TestFromSources:
         config = self.build(make_cloud_cred(ssh_key_fingerprints=[fingerprint]))
         assert config.ssh_key_fingerprints == [fingerprint]
 
-    @pytest.mark.parametrize("cred", [None, {}, {"globals": None}, {"globals": []}])
-    def test_missing_globals(self, cred):
+    @pytest.mark.parametrize("cred", [None, {}, {"provider": None}, {"provider": []}])
+    def test_missing_provider(self, cred):
         with pytest.raises(ValidationError):
             IbmcConfig.from_sources(cred)
 
     def test_missing_section(self):
-        with pytest.raises(ValidationError, match="ibm-credentials"):
-            IbmcConfig.from_sources({"globals": {"other": {}}})
+        with pytest.raises(ValidationError, match="provider.ibmc"):
+            IbmcConfig.from_sources({"provider": {"other": {}}})
+
+    def test_legacy_credentials_format_rejected(self):
+        legacy = {
+            "globals": {
+                "ibm-credentials": {
+                    "access-key": PLACEHOLDER_IAM,
+                    "service-url": "https://test.iaas.example.invalid/v1",
+                }
+            }
+        }
+        with pytest.raises(ValidationError, match="provider"):
+            IbmcConfig.from_sources(legacy)
+
+    def test_legacy_access_key_name_rejected(self):
+        cred = make_cloud_cred()
+        section = cred["provider"]["ibmc"]
+        section["access-key"] = section.pop("api_key")
+        with pytest.raises(ValidationError, match="api_key") as exc_info:
+            IbmcConfig.from_sources(cred)
+        assert PLACEHOLDER_IAM not in str(exc_info.value)
 
     @pytest.mark.parametrize(
         "key",
         [
-            "access-key",
-            "service-url",
+            "api_key",
+            "service_url",
             "resource_group_id",
             "dns_svc_id",
             "zone_name",
@@ -242,22 +262,22 @@ class TestFromSources:
     )
     def test_each_required_key(self, key):
         cred = make_cloud_cred()
-        del cred["globals"]["ibm-credentials"][key]
-        with pytest.raises(ValidationError, match=key.replace("-", "[-_]")):
+        del cred["provider"]["ibmc"][key]
+        with pytest.raises(ValidationError, match=key):
             IbmcConfig.from_sources(cred)
 
     @pytest.mark.parametrize("value", ["", "short", "has space 0123456789", "a/b" * 10])
-    def test_bad_access_key_not_echoed(self, value):
+    def test_bad_api_key_not_echoed(self, value):
         with pytest.raises(ValidationError) as exc_info:
-            IbmcConfig.from_sources(make_cloud_cred(**{"access-key": value}))
-        assert "access-key" in str(exc_info.value)
+            IbmcConfig.from_sources(make_cloud_cred(api_key=value))
+        assert "api_key" in str(exc_info.value)
         if value:
             assert value not in str(exc_info.value)
 
     def test_http_service_url(self):
         with pytest.raises(ValidationError, match="https"):
             IbmcConfig.from_sources(
-                make_cloud_cred(**{"service-url": "http://x.example.invalid"})
+                make_cloud_cred(service_url="http://x.example.invalid")
             )
 
     def test_bad_resource_group(self):

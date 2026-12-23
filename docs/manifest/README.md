@@ -102,15 +102,21 @@ Notes:
 
 By default the tool reads the public repository over HTTPS without
 authentication. To use another manifest repository, a branch or tag, or a
-private repository, pass a YAML file with `--config`. Without `--config` the
-file `~/.cephforge.yaml` is used if it exists. See
+private repository, pass a YAML file with `--config`. The file is resolved as
+for `cephforge provision`: `--config`, else the `CEPHFORGE_CONFIG` environment
+variable, else `~/.cephforge.yaml` if it exists, else the defaults. A path
+given with `--config` or `CEPHFORGE_CONFIG` must exist. Only the `manifest`
+section is read, so the file can be the same unified file that holds the
+`provider.<name>` sections (see the
+[provision guide](../provision/README.md#configuration-schema)). See
 [example configuration file](config-example.yaml).
 
 | Key | Default | Description |
 | --- | --- | --- |
 | `manifest.url` | `https://raw.githubusercontent.com/ibmstorage/qe-ceph-manifest` | Base URL of the raw files. Must be `https`, without user, password, query or fragment. |
 | `manifest.ref` | `main` | Branch or tag. The file URL is `<url>/<ref>/<directory>/<release>.yaml`. |
-| `manifest.token_env` | none | Name of the environment variable that holds the access token, sent as `Authorization: Bearer <token>`. Without it the access is anonymous. |
+| `manifest.token_env` | none | Name of the environment variable that holds the access token, sent as `Authorization: Bearer <token>`. Without it and without `manifest.token` the access is anonymous. |
+| `manifest.token` | none | The access token itself; takes precedence over `token_env`. Prefer `token_env` and keep a file with a token at mode 0600. |
 | `manifest.releases.<flavor>` | built-in list | Releases read when `--release` is not given. |
 
 The built-in releases are `main`, `squid`, `tentacle`, `umbrella` for
@@ -121,8 +127,8 @@ raw URL, so a release that is not in the list (a new one) needs `--release` or
 
 Security:
 
-- The token is only read from the environment, never from the configuration
-  file, and is not shown in messages, logs or errors.
+- Prefer `manifest.token_env`, so the token is read from the environment and
+  not stored in a file. The token is not shown in messages, logs or errors.
 - TLS certificates are always verified; `http://` URLs are rejected.
 - Downloads use timeouts (10 seconds to connect, 30 seconds to read).
 

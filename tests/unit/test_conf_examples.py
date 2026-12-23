@@ -264,6 +264,57 @@ def test_manifest_config_example_never_holds_a_token():
     assert data["token_env"].isupper()
 
 
+@pytest.mark.parametrize(
+    ("path", "provider"),
+    [(OCPVIRT_CRED, "ocpvirt"), (IBMC_CRED, "ibmc"), (ONECLOUD_CRED, "onecloud")],
+    ids=["ocpvirt", "ibmc", "onecloud"],
+)
+def test_credential_examples_use_the_unified_schema(path, provider):
+    data = load(path)
+    assert set(data["provider"]) == {provider}
+    assert "globals" not in data
+    assert "cdn_credentials" not in data
+
+
+def test_ibmc_example_uses_api_key():
+    section = load(IBMC_CRED)["provider"]["ibmc"]
+    assert "api_key" in section
+    assert "access-key" not in section
+
+
+def test_credential_examples_merge_into_one_configuration(tmp_path):
+    """Overlaying the examples on each other keeps every provider section."""
+    merged = config.deep_merge(
+        config.deep_merge(load(OCPVIRT_CRED), load(IBMC_CRED)), load(ONECLOUD_CRED)
+    )
+    assert set(merged["provider"]) == {"ocpvirt", "ibmc", "onecloud"}
+    OcpVirtConfig.from_sources(merged, NAMESPACES[0].stem, OCPVIRT_NAMESPACE_DIR)
+    IbmcConfig.from_sources(merged, {}, IBMC_VPC_DIR)
+    OnecloudConfig.from_sources(merged, {})
+
+
+def test_cli_accepts_an_example_as_config_without_credentials(tmp_path):
+    argv = [
+        "provision",
+        "up",
+        "--topology",
+        str(TOPOLOGY),
+        "--output-cluster-conf",
+        str(tmp_path / "cluster-conf.yaml"),
+        "--os-conf",
+        str(OS_CONF_DIR / "ibmc" / "rhel-9-latest.yaml"),
+        "--provider",
+        "ibmc",
+        "--env",
+        "example",
+        "--config",
+        str(IBMC_CRED),
+    ]
+    inputs = up.validate_inputs(cli.build_parser().parse_args(argv))
+    assert inputs.config == IBMC_CRED
+    assert inputs.credentials is None
+
+
 def test_credential_example_needs_real_values():
     # The values are fake on purpose: the file says so for its users.
     assert "replace" in OCPVIRT_CRED.read_text(encoding="utf-8").lower()

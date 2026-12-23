@@ -18,9 +18,42 @@ uv sync
 
 ## Getting started
 
-1. Prepare the inputs of a tool (credentials, a topology and an OS
-   configuration for `provision`), see the [guides](docs/README.md).
+1. Prepare the inputs of a tool (configuration and credentials, a topology and
+   an OS configuration for `provision`), see the [guides](docs/README.md).
 2. Run the tool, for example `uv run cephforge provision up --help`.
+
+## Configuration and credentials
+
+The tools read one unified YAML schema; the legacy `globals.*-credentials`,
+`cdn_credentials` and `repo.local` formats are not supported:
+
+```yaml
+provider:
+  ocpvirt: {token: "<token>"}            # see docs/ocpvirt/cred-example.yaml
+  ibmc: {api_key: "<api-key>"}           # see docs/ibmc/cred-example.yaml
+  onecloud: {api_key: "<api-token>"}     # see docs/onecloud/cred-example.yaml
+subscription-manager:                    # optional, see docs/provision/README.md
+  cdn: {username: "<user>", password: "<password>"}
+  stage: {username: "<user>", password: "<password>"}
+repositories:
+  local:
+    rhel-9: ["<mirror-repo-url>"]
+manifest:                                # see docs/manifest/config-example.yaml
+  token_env: QE_CEPH_MANIFEST_TOKEN
+```
+
+The base configuration file is the first of:
+
+1. `--config <FILE>` (must exist)
+2. the `CEPHFORGE_CONFIG` environment variable (must name an existing file)
+3. `~/.cephforge.yaml`, if it exists
+
+Without any of them the base configuration is empty. `--credentials <FILE>`
+is optional; its sections are deep-merged over the base configuration and win
+over it. `--config` and `--credentials` are accepted by `provision up`,
+`provision status` and `provision destroy`; `manifest list` accepts
+`--config`. Keep files with secrets out of version control and set their mode
+to 0600.
 
 ## Tools
 

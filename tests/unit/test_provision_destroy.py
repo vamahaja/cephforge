@@ -120,6 +120,43 @@ class TestValidation:
             destroy.validate_inputs(args)
         assert "ocpvirt_namespace" in str(exc.value)
 
+    def test_config_and_credentials_are_optional(self, tmp_path, files):
+        argv = _argv(tmp_path, files)
+        index = argv.index("--credentials")
+        del argv[index : index + 2]
+        inputs = destroy.validate_inputs(cli.build_parser().parse_args(argv))
+        assert inputs.config is None
+        assert inputs.credentials is None
+
+    def test_config_and_credentials_are_passed_on(self, tmp_path, files):
+        args = cli.build_parser().parse_args(
+            _argv(tmp_path, files, "--config", str(files["cred"]))
+        )
+        inputs = destroy.validate_inputs(args)
+        assert inputs.config == files["cred"]
+        assert inputs.credentials == files["cred"]
+
+    def test_config_resolved_from_env(self, tmp_path, files, monkeypatch):
+        env_cfg = tmp_path / "env-config.yaml"
+        env_cfg.write_text("{}")
+        monkeypatch.setenv("CEPHFORGE_CONFIG", str(env_cfg))
+        args = cli.build_parser().parse_args(_argv(tmp_path, files))
+        inputs = destroy.validate_inputs(args)
+        assert inputs.config == env_cfg
+
+    def test_missing_config_file(self, tmp_path, files):
+        args = cli.build_parser().parse_args(
+            _argv(tmp_path, files, "--config", str(tmp_path / "none.yaml"))
+        )
+        with pytest.raises(ValidationError, match="--config"):
+            destroy.validate_inputs(args)
+
+    def test_missing_credentials_file(self, tmp_path, files):
+        args = cli.build_parser().parse_args(_argv(tmp_path, files))
+        args.credentials = tmp_path / "none.yaml"
+        with pytest.raises(ValidationError, match="--credentials"):
+            destroy.validate_inputs(args)
+
 
 class TestRun:
     def test_successful_run(self, tmp_path, files):

@@ -1,8 +1,12 @@
-# Manifest tool configuration example. Every key is optional; without a file
-# the defaults below apply. Use it with:
+# Manifest tool configuration example in the unified schema. Every key is
+# optional; without a file the defaults below apply. Use it with:
 #   cephforge manifest list --config <this file> ...
-# or copy it to ~/.cephforge.yaml, which is read when --config is not given.
-# Replace the placeholder values; never put the token itself in this file.
+# or set CEPHFORGE_CONFIG, or copy it to ~/.cephforge.yaml, which is read when
+# neither --config nor CEPHFORGE_CONFIG is given. The same file can also hold
+# the provider.<name>, subscription-manager, registries and repositories
+# sections used by "cephforge provision" (see docs/provision/README.md).
+# Replace the placeholder values; prefer token_env over putting the token
+# itself in a file.
 manifest:
   # Base URL of the raw manifest files (https only, no user or password).
   # Default: the raw files of the ibmstorage/qe-ceph-manifest repository on GitHub.
@@ -12,6 +16,8 @@ manifest:
   # Name of the environment variable that holds the access token. It is sent as
   # "Authorization: Bearer <token>". Leave the key out for anonymous access.
   token_env: QE_CEPH_MANIFEST_TOKEN
+  # Alternative to token_env: the token itself (takes precedence).
+  # token: "<manifest-token>"
   # Releases (file names without .yaml) read when --release is not given.
   # Default: the built-in list of each flavor.
   releases:

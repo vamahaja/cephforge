@@ -2,16 +2,16 @@
 
 Three inputs are merged into one :class:`IbmcConfig`:
 
-``globals.ibm-credentials`` of ``--credentials``
-    ``access-key``, ``resource_group_id`` and ``dns_svc_id`` (required) plus
-    ``service-url``, ``zone_name``, ``vpc_name``, ``zone_id_model_name`` (used
+``provider.ibmc`` of ``--config`` / ``--credentials``
+    ``api_key``, ``resource_group_id`` and ``dns_svc_id`` (required) plus
+    ``service_url``, ``zone_name``, ``vpc_name``, ``zone_id_model_name`` (used
     when the platform file does not define them), ``private_key_path`` and the
     optional ``ssh_key_fingerprints`` / ``volume_profile``.
 ``conf/providers/ibmc/<ibmc_vpc>.yaml`` (optional)
     The platform of a VPC (see :class:`IbmcPlatform`): datacenters, subnets,
     security group, SSH key name, default profile. Selected with
     ``--custom-config ibmc_vpc=<name>``. Platform values win over the
-    credential file.
+    config/credential file.
 ``--custom-config``
     ``ibmc_vpc``, ``ibmc_profile``, ``ibmc_spawn_interval``, ``ibmc_max_workers``.
 
@@ -35,8 +35,6 @@ logger = get_logger("providers.ibmc.config")
 
 DEFAULT_CONF_DIR = provider_conf_dir("ibmc")
 DEFAULT_DNS_SERVICE_URL = "https://api.dns-svcs.cloud.ibm.com/v1"
-
-CREDENTIALS_SECTION = "ibm-credentials"
 
 DEFAULT_SPAWN_INTERVAL = 1.0
 DEFAULT_MAX_WORKERS = 50
@@ -288,7 +286,7 @@ class IbmcPlatform:
 class IbmcConfig:
     """Resolved configuration of one ibmc run.
 
-    ``access_key`` never appears in ``repr``.
+    ``access_key`` / ``api_key`` never appears in ``repr``.
 
     Attributes:
         zone: Datacenter of the run (default placement of nodes).
@@ -314,6 +312,11 @@ class IbmcConfig:
     ssh_key_fingerprints: List[str] = field(default_factory=list)
     spawn_interval: float = DEFAULT_SPAWN_INTERVAL
     max_workers: int = DEFAULT_MAX_WORKERS
+
+    @property
+    def api_key(self) -> str:
+        """Alias for access_key conforming to the unified schema."""
+        return self.access_key
 
     def datacenter_subnets(self, datacenter: str) -> List[str]:
         """Return the candidate subnet names of a datacenter.
@@ -371,17 +374,16 @@ class IbmcConfig:
             IbmcPlatform.load(custom.vpc, conf_dir) if custom.vpc else IbmcPlatform()
         )
 
-        access_key = str(cred.get("access-key") or "").strip()
-        if not _API_KEY_RE.match(access_key):
+        api_key = str(cred.get("api_key") or "").strip()
+        if not _API_KEY_RE.match(api_key):
             raise ValidationError(
-                f"access-key in {CREDENTIALS_SECTION} is missing or has an "
-                "invalid format."
+                "api_key in provider.ibmc is missing or has an invalid format."
             )
 
-        service_url = platform.service_url or cred.get("service-url")
+        service_url = platform.service_url or cred.get("service_url")
         if not service_url:
             raise ValidationError(
-                f"service-url is required in {CREDENTIALS_SECTION} "
+                "service_url is required in provider.ibmc "
                 "(or service_url in the ibmc platform file)."
             )
         dns_zone_name = platform.dns_zone_name or _optional_text(
@@ -393,7 +395,7 @@ class IbmcConfig:
         for value, label in ((dns_zone_name, "zone_name"), (vpc_name, "vpc_name")):
             if not value:
                 raise ValidationError(
-                    f"{label} is required in {CREDENTIALS_SECTION} "
+                    f"{label} is required in provider.ibmc "
                     "(or in the ibmc platform file)."
                 )
 
@@ -405,7 +407,7 @@ class IbmcConfig:
             datacenters = [cred_zone]
         if not datacenters:
             raise ValidationError(
-                f"zone_id_model_name is required in {CREDENTIALS_SECTION} "
+                "zone_id_model_name is required in provider.ibmc "
                 "(or datacenters in the ibmc platform file)."
             )
 
@@ -418,7 +420,7 @@ class IbmcConfig:
             (dns_svc_id, "dns_svc_id"),
         ):
             if not value:
-                raise ValidationError(f"{label} is required in {CREDENTIALS_SECTION}.")
+                raise ValidationError(f"{label} is required in provider.ibmc.")
 
         volume_profile = _optional_text(
             cred.get("volume_profile"), "volume_profile", _NAME_RE
@@ -440,8 +442,8 @@ class IbmcConfig:
         )
 
         return cls(
-            access_key=access_key,
-            service_url=_https_url(service_url, "service-url"),
+            access_key=api_key,
+            service_url=_https_url(service_url, "service_url"),
             dns_zone_name=dns_zone_name,
             vpc_name=vpc_name,
             zone=choice_fn(datacenters),
@@ -460,16 +462,15 @@ class IbmcConfig:
 
     @staticmethod
     def _credentials_section(cloud_cred: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
-        """Return ``globals.ibm-credentials`` after structural checks."""
+        """Return ``provider.ibmc`` after structural checks."""
         if not cloud_cred:
-            raise ValidationError("A credentials file is required for ibmc.")
-        glbs = cloud_cred.get("globals")
-        if not glbs or not isinstance(glbs, dict):
-            raise ValidationError("Missing 'globals' section in the credentials file.")
-        section = glbs.get(CREDENTIALS_SECTION)
-        if not section or not isinstance(section, dict):
             raise ValidationError(
-                f"Missing '{CREDENTIALS_SECTION}' section in globals of the "
-                "credentials file."
+                "A configuration or credentials source is required for ibmc."
             )
+        prov = cloud_cred.get("provider")
+        if not prov or not isinstance(prov, dict):
+            raise ValidationError("Missing 'provider' section in configuration.")
+        section = prov.get("ibmc")
+        if not section or not isinstance(section, dict):
+            raise ValidationError("Missing 'provider.ibmc' section in configuration.")
         return dict(section)

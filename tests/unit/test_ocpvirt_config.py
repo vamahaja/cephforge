@@ -31,7 +31,7 @@ NAMESPACE_CONF = {
 def _cred(**section):
     body = {"token": PLACEHOLDER_BEARER}
     body.update(section)
-    return {"globals": {"ocpvirt-credentials": body}}
+    return {"provider": {"ocpvirt": body}}
 
 
 @pytest.fixture
@@ -276,15 +276,20 @@ class TestFromSources:
         [
             None,
             {},
-            {"globals": None},
-            {"globals": {}},
-            {"globals": {"ocpvirt-credentials": None}},
-            {"globals": {"ocpvirt-credentials": {"server": "x"}}},
+            {"provider": None},
+            {"provider": {}},
+            {"provider": {"ocpvirt": None}},
+            {"provider": {"ocpvirt": {"server": "x"}}},
         ],
     )
     def test_missing_credential_sections(self, conf_dir, cred):
         with pytest.raises(ValidationError):
             OcpVirtConfig.from_sources(cred, "ns-one", conf_dir)
+
+    def test_legacy_credentials_format_rejected(self, conf_dir):
+        legacy = {"globals": {"ocpvirt-credentials": {"token": PLACEHOLDER_BEARER}}}
+        with pytest.raises(ValidationError, match="provider"):
+            OcpVirtConfig.from_sources(legacy, "ns-one", conf_dir)
 
     def test_namespace_required(self, conf_dir):
         with pytest.raises(ValidationError, match="ocpvirt_namespace is required"):

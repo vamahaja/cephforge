@@ -27,7 +27,7 @@ def provider(api, poller, tmp_path):
     ns_dir.mkdir()
     (ns_dir / "rdu3.yaml").write_text("{}")
     p = OcpVirtProvider(
-        {"globals": {"ocpvirt-credentials": {"server": "https://api", "token": "tok"}}},
+        {"provider": {"ocpvirt": {"server": "https://api", "token": "tok"}}},
         {"ocpvirt_namespace": "rdu3"},
         conf_dir=ns_dir,
         api=api,

@@ -67,7 +67,7 @@ class TestGetProvider:
         assert "onecloud" in msg
 
     def test_credentials_forwarded(self):
-        cred = {"globals": {"ibm-credentials": {"access-key": "k"}}}
+        cred = {"provider": {"ibmc": {"api_key": "k"}}}
         p = get_provider("ibmc", credentials=cred)
         assert p.cloud_cred == cred
 

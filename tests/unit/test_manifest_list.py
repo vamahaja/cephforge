@@ -251,10 +251,56 @@ def test_missing_config_file_is_a_usage_error(tmp_path, capsys):
     assert err.startswith("error:")
 
 
-def test_default_config_file_in_home_is_used(tmp_path, capsys):
+def test_default_config_file_in_home_is_used(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("CEPHFORGE_CONFIG", raising=False)
     (tmp_path / ".cephforge.yaml").write_text("manifest:\n  ref: dev\n")
     run_cli(["--flavor", "community", "--release", "squid"], capsys)
     assert "/dev/ceph/squid.yaml" in FakeRequests.calls[0][0]
+
+
+def test_environment_config_file_beats_the_home_file(tmp_path, capsys, monkeypatch):
+    (tmp_path / ".cephforge.yaml").write_text("manifest:\n  ref: home\n")
+    env_file = tmp_path / "env.yaml"
+    env_file.write_text("manifest:\n  ref: from-env\n")
+    monkeypatch.setenv("CEPHFORGE_CONFIG", str(env_file))
+    run_cli(["--flavor", "community", "--release", "squid"], capsys)
+    assert "/from-env/ceph/squid.yaml" in FakeRequests.calls[0][0]
+
+
+def test_config_option_beats_the_environment_config_file(tmp_path, capsys, monkeypatch):
+    env_file = tmp_path / "env.yaml"
+    env_file.write_text("manifest:\n  ref: from-env\n")
+    monkeypatch.setenv("CEPHFORGE_CONFIG", str(env_file))
+    conf = tmp_path / "conf.yaml"
+    conf.write_text("manifest:\n  ref: from-cli\n")
+    run_cli(
+        ["--flavor", "community", "--release", "squid", "--config", str(conf)], capsys
+    )
+    assert "/from-cli/ceph/squid.yaml" in FakeRequests.calls[0][0]
+
+
+def test_missing_environment_config_file_is_a_usage_error(
+    tmp_path, capsys, monkeypatch
+):
+    monkeypatch.setenv("CEPHFORGE_CONFIG", str(tmp_path / "absent.yaml"))
+    code, _, err = run_cli(["--flavor", "ibm"], capsys)
+    assert code == exit_codes.EXIT_USAGE
+    assert "CEPHFORGE_CONFIG" in err
+    assert FakeRequests.calls == []
+
+
+def test_direct_token_in_the_config_is_sent_and_never_printed(
+    tmp_path, capsys, monkeypatch
+):
+    monkeypatch.delenv("CEPHFORGE_CONFIG", raising=False)
+    conf = tmp_path / "conf.yaml"
+    conf.write_text(f"manifest:\n  token: {TOKEN}\n")
+    code, out, err = run_cli(
+        ["--flavor", "community", "--release", "squid", "--config", str(conf)], capsys
+    )
+    assert code == 0
+    assert FakeRequests.calls[0][1]["headers"]["Authorization"] == f"Bearer {TOKEN}"
+    assert TOKEN not in out + err
 
 
 def test_token_never_reaches_the_debug_log(tmp_path, capsys, monkeypatch):

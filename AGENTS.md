@@ -29,7 +29,10 @@ the [README](README.md) for details.
   - `topologies/`: Cluster topologies.
   - `conf/`: Platform and OS configurations (`os/`, `providers/`).
   - `docs/`: Guides with placeholder-only credential and configuration
-    examples (`docs/<provider>/`, `docs/manifest/`).
+    examples (`docs/<provider>/`, `docs/manifest/`). The examples use the
+    unified schema (`provider.<name>`, `subscription-manager`, `repositories`,
+    `manifest`) read from `--config`, `CEPHFORGE_CONFIG` or `~/.cephforge.yaml`
+    and overlaid by `--credentials`; legacy formats are not supported.
 - **Validation rule**: When a file under `topologies/`, `conf/` or `docs/`
   changes, `tests/unit/test_conf_examples.py` must still pass (it loads each
   file through the real validation code).

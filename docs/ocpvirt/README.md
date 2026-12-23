@@ -14,7 +14,7 @@ the guest image with its cloud-init:
 | Input | Purpose |
 | --- | --- |
 | `--topology` | Nodes, roles and data disks ([topologies](../../topologies/README.md)) |
-| `--credentials` | API authentication only ([example file](cred-example.yaml)) |
+| `--config` / `--credentials` | API authentication only, in the `provider.ocpvirt` section ([example file](cred-example.yaml)) |
 | `-c ocpvirt_namespace=<name>` | API server, namespace, storage, network, datasources and root disk size ([provider configurations](../../conf/providers/README.md)) |
 | `--os-conf` | OS image alias and cloud-init ([OS configurations](../../conf/os/README.md)) |
 | `--output-cluster-conf` | File to which the generated cluster-conf is written |
@@ -22,14 +22,18 @@ the guest image with its cloud-init:
 The value of `ocpvirt_namespace` must match the name of a
 [namespace config](#namespace-config) (the file name without `.yaml`).
 
-## Credentials (`--credentials`)
+## Credentials (`provider.ocpvirt`)
 
-Auth-only credential file. Copy the [example credentials file](cred-example.yaml), fill in
-the secrets and keep your copy outside the repository; do **not** put cluster settings here.
+The authentication is the `provider.ocpvirt` section of the configuration. It
+can be in `~/.cephforge.yaml`, in the file of `--config` / `CEPHFORGE_CONFIG`
+or in the `--credentials` file, which is deep-merged over the others and wins
+(see the [provision guide](../provision/README.md#up)). Copy the
+[example file](cred-example.yaml), fill in the secrets and keep your copy
+outside the repository.
 
 ```yaml
-globals:
-  ocpvirt-credentials:
+provider:
+  ocpvirt:
     token: "<service-account-bearer-token>"
     certificate_authority_data: "<base64 CA from kubeconfig>"   # recommended
 ```
@@ -42,9 +46,11 @@ globals:
 | `private_key_path` | No | SSH private key used to access the systems as `cephuser`; `--ssh-private-key` overrides it |
 
 The server URL, namespace, storage class and network come from
-the namespace config, not from this file. Keys of the credentials file
-override the same keys of the namespace config. The token and the CA are never
-logged or shown in error messages.
+the namespace config, not from this file. Keys of `provider.ocpvirt` (for
+example `server`, `namespace`, `storage_class`, `network`, `subnet`,
+`root_disk_size`, `access_modes` or `datasources`) override the same keys of
+the namespace config. The token and the CA are never logged or shown in error
+messages.
 
 ## Namespace config
 
@@ -185,8 +191,8 @@ namespace:
 oc create token tenantaccess-cephci-executor -n ceph-jenkins--config --duration=8760h
 ```
 
-Paste the token into the credentials file under
-`globals.ocpvirt-credentials.token`.
+Paste the token into the configuration under
+`provider.ocpvirt.token`.
 
 ### 2. Cluster CA
 

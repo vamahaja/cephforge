@@ -83,7 +83,7 @@ class TestFromSources:
 
     def test_default_ssh_user(self):
         cred = make_cloud_cred()
-        del cred["globals"]["onecloud-credentials"]["ssh_user"]
+        del cred["provider"]["onecloud"]["ssh_user"]
         assert OnecloudConfig.from_sources(cred, {}).ssh_user == "onecloud-user"
 
     def test_custom_config_wins_over_credentials(self):
@@ -121,19 +121,31 @@ class TestFromSources:
             "s390x",
         )
 
-    @pytest.mark.parametrize("cred", [None, {}, {"globals": {}}, {"globals": []}])
+    @pytest.mark.parametrize("cred", [None, {}, {"provider": {}}, {"provider": []}])
     def test_missing_sections(self, cred):
         with pytest.raises(ValidationError):
             OnecloudConfig.from_sources(cred, {})
 
     def test_missing_credentials_section(self):
-        with pytest.raises(ValidationError, match="onecloud-credentials"):
-            OnecloudConfig.from_sources({"globals": {"other": {}}}, {})
+        with pytest.raises(ValidationError, match="provider.onecloud"):
+            OnecloudConfig.from_sources({"provider": {"other": {}}}, {})
+
+    def test_legacy_credentials_format_rejected(self):
+        legacy = {
+            "globals": {
+                "onecloud-credentials": {
+                    "api_key": PLACEHOLDER_TOKEN,
+                    "base_url": BASE_URL,
+                }
+            }
+        }
+        with pytest.raises(ValidationError, match="provider"):
+            OnecloudConfig.from_sources(legacy, {})
 
     @pytest.mark.parametrize("key", ["api_key", "base_url"])
     def test_required_keys(self, key):
         cred = make_cloud_cred()
-        del cred["globals"]["onecloud-credentials"][key]
+        del cred["provider"]["onecloud"][key]
         with pytest.raises(ValidationError, match=key):
             OnecloudConfig.from_sources(cred, {})
 

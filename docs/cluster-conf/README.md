@@ -24,10 +24,13 @@ provider and environment.
 
 ## Commands
 
-Prepare the credentials from the example of the provider
+Prepare the configuration from the example of the provider
 ([`ocpvirt`](../ocpvirt/cred-example.yaml), [`ibmc`](../ibmc/cred-example.yaml)
-or [`onecloud`](../onecloud/cred-example.yaml)) and keep them outside the
-repository.
+or [`onecloud`](../onecloud/cred-example.yaml)) and keep it outside the
+repository. The examples pass it with `--credentials`; it can instead be
+`~/.cephforge.yaml`, the file of `--config` or of `CEPHFORGE_CONFIG`, in which
+case `--credentials` can be left out (see the
+[provision guide](../provision/README.md#up)).
 
 Check the options:
 

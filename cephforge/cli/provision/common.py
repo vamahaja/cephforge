@@ -90,13 +90,23 @@ def validate_ocpvirt_namespace(
         )
 
 
+def require_optional_file(path: Any, option: str) -> Optional[Path]:
+    """Return the expanded path of an existing file, or None when not given."""
+    if path is None:
+        return None
+    return require_file(path, option)
+
+
 def check_output_cluster_conf(
-    output_cluster_conf: Path, inputs: Dict[str, Path]
+    output_cluster_conf: Path, inputs: Dict[str, Optional[Path]]
 ) -> None:
-    """Fail unless the output file can be written without clobbering an input."""
+    """Fail unless the output file can be written without clobbering an input.
+
+    Inputs that were not provided (``None``) are skipped.
+    """
     resolved = output_cluster_conf.resolve()
     for option, path in inputs.items():
-        if resolved == path.resolve():
+        if path is not None and resolved == path.resolve():
             raise ValidationError(
                 f"--output-cluster-conf must not resolve to the same file as {option}."
             )

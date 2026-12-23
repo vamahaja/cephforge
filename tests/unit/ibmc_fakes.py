@@ -44,10 +44,10 @@ def make_waiter(interval: float = 5.0) -> Waiter:
 
 
 def make_cloud_cred(**overrides: Any) -> Dict[str, Any]:
-    """Return a valid ``--credentials`` mapping (fake values)."""
+    """Return a valid unified configuration mapping (fake values)."""
     section: Dict[str, Any] = {
-        "access-key": PLACEHOLDER_IAM,
-        "service-url": REGION_URL,
+        "api_key": PLACEHOLDER_IAM,
+        "service_url": REGION_URL,
         "resource_group_id": "rg-000001",
         "dns_svc_id": DNS_SVC_ID,
         "zone_name": ZONE_NAME,
@@ -56,7 +56,7 @@ def make_cloud_cred(**overrides: Any) -> Dict[str, Any]:
         "private_key_path": "/keys/id_test",
     }
     section.update(overrides)
-    return {"globals": {"ibm-credentials": section}}
+    return {"provider": {"ibmc": section}}
 
 
 def make_platform(**overrides: Any) -> Dict[str, Any]:

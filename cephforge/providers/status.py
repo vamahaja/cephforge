@@ -147,9 +147,14 @@ class ClusterStatus:
 
     def _protected_paths(self) -> List[Path]:
         """Input files that the cluster-conf must never overwrite."""
-        paths = [self.inputs.topology, self.inputs.credentials]
-        if self.inputs.ssh_private_key:
-            paths.append(self.inputs.ssh_private_key)
+        paths = [self.inputs.topology]
+        for optional in (
+            self.inputs.config,
+            self.inputs.credentials,
+            self.inputs.ssh_private_key,
+        ):
+            if optional:
+                paths.append(optional)
         return paths
 
     def _connect_node(self, node: ClusterNode) -> None:

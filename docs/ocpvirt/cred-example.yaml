@@ -1,16 +1,27 @@
 ---
-# Placeholder credential file for --provider ocpvirt (auth only).
-# Use with: --credentials <your copy> --custom-config ocpvirt_namespace=<name>
+# Placeholder file for --provider ocpvirt (auth only), in the unified schema.
+# Use it as ~/.cephforge.yaml, with --config <your copy> or with
+# --credentials <your copy> (which overrides the --config / ~/.cephforge.yaml
+# values) and --custom-config ocpvirt_namespace=<name>.
 # Never commit a filled-in copy. The values below are fake: they only satisfy
 # the format checks; replace every one of them (tests/unit/test_conf_examples.py
 # loads this file through the provider validation).
 #
-# API server, namespace, storage and network come from conf/providers/ocpvirt/<name>.yaml.
+# API server, namespace, storage and network come from conf/providers/ocpvirt/<name>.yaml;
+# the keys of provider.ocpvirt win over the same-named keys of that file.
 
-globals:
-  ocpvirt-credentials:
+provider:
+  ocpvirt:
     # ServiceAccount bearer token (required)
     token: "example-token-replace-me"
+    # Optional overrides of conf/providers/ocpvirt/<name>.yaml:
+    # server: "https://api.ocp.example.invalid:6443"
+    # namespace: "ceph-qe"
+    # storage_class: "<storage-class>"
+    # network: "default"
+    # subnet: "192.0.2.0/24"
+    # root_disk_size: "40Gi"
+    # access_modes: ["ReadWriteMany"]
     # Base64 CA of the cluster (certificate-authority-data of the kubeconfig)
     # certificate_authority_data: "<base64-encoded-ca-pem>"
     # Alternative: path to a PEM CA bundle

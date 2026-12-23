@@ -2,12 +2,12 @@
 
 Two inputs are merged into one :class:`OnecloudConfig`:
 
-``globals.onecloud-credentials`` of ``--credentials``
-    ``api_key`` and ``base_url`` (required), ``ssh_user``, the SSH key paths
-    (``private_key_path``, ``bootstrap_key_path``) with their passwords and
-    optional deployment defaults (``site``, ``project_id``, ``group_id``,
-    ``default_vlan``, ``default_image_id``, ``default_resources``,
-    ``default_arch``) and ``ca_cert_path``.
+``provider.onecloud`` of ``--config`` / ``--credentials``
+    ``api_key`` and ``base_url`` (required), ``username``, ``password``,
+    ``ssh_user``, the SSH key paths (``private_key_path``, ``bootstrap_key_path``)
+    with their passwords and optional deployment defaults (``site``,
+    ``project_id``, ``group_id``, ``default_vlan``, ``default_image_id``,
+    ``default_resources``, ``default_arch``) and ``ca_cert_path``.
 ``--custom-config``
     ``onecloud_site``, ``onecloud_project_id``, ``onecloud_group_id``,
     ``onecloud_vlan``, ``onecloud_image_id`` and ``onecloud_resources``.
@@ -30,7 +30,6 @@ from urllib.parse import urlsplit
 
 from cephforge.core.exceptions import ValidationError
 
-CREDENTIALS_SECTION = "onecloud-credentials"
 DEFAULT_SSH_USER = "onecloud-user"
 MAX_ID = 2**31 - 1
 
@@ -154,6 +153,8 @@ class OnecloudConfig:
 
     api_key: str = field(repr=False)
     base_url: str
+    username: str = ""
+    password: str = field(default="", repr=False)
     ssh_user: str = DEFAULT_SSH_USER
     private_key_path: str = ""
     private_key_password: str = field(default="", repr=False)
@@ -185,14 +186,16 @@ class OnecloudConfig:
         api_key = str(cred.get("api_key") or "").strip()
         if not _TOKEN_RE.match(api_key):
             raise ValidationError(
-                f"api_key in {CREDENTIALS_SECTION} is missing or has an invalid format."
+                "api_key in provider.onecloud is missing or has an invalid format."
             )
         if not cred.get("base_url"):
-            raise ValidationError(f"base_url is required in {CREDENTIALS_SECTION}.")
+            raise ValidationError("base_url is required in provider.onecloud.")
 
         return cls(
             api_key=api_key,
             base_url=_https_url(cred.get("base_url"), "base_url"),
+            username=str(cred.get("username") or ""),
+            password=str(cred.get("password") or ""),
             ssh_user=_optional_text(cred.get("ssh_user"), "ssh_user", _USER_RE)
             or DEFAULT_SSH_USER,
             private_key_path=_expand_path(cred.get("private_key_path")),
@@ -216,16 +219,17 @@ class OnecloudConfig:
     def _credentials_section(
         cloud_cred: Optional[Mapping[str, Any]],
     ) -> Dict[str, Any]:
-        """Return ``globals.onecloud-credentials`` after structural checks."""
+        """Return ``provider.onecloud`` after structural checks."""
         if not cloud_cred:
-            raise ValidationError("A credentials file is required for onecloud.")
-        glbs = cloud_cred.get("globals")
-        if not glbs or not isinstance(glbs, dict):
-            raise ValidationError("Missing 'globals' section in the credentials file.")
-        section = glbs.get(CREDENTIALS_SECTION)
+            raise ValidationError(
+                "A configuration or credentials source is required for onecloud."
+            )
+        prov = cloud_cred.get("provider")
+        if not prov or not isinstance(prov, dict):
+            raise ValidationError("Missing 'provider' section in configuration.")
+        section = prov.get("onecloud")
         if not section or not isinstance(section, dict):
             raise ValidationError(
-                f"Missing '{CREDENTIALS_SECTION}' section in globals of the "
-                "credentials file."
+                "Missing 'provider.onecloud' section in configuration."
             )
         return dict(section)

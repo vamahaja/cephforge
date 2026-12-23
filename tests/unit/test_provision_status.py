@@ -328,6 +328,37 @@ class TestCommand:
         assert inputs.output_cluster_conf == tmp_path / "out" / "cluster.yaml"
         assert inputs.custom_config == {"ocpvirt_namespace": "ns-one"}
         assert inputs.os_conf is None
+        assert inputs.config is None
+        assert inputs.credentials == files["cred"]
+
+    def test_config_is_passed_on(self, tmp_path, files):
+        inputs = _validate(tmp_path, files, "--config", str(files["cred"]))
+        assert inputs.config == files["cred"]
+
+    def test_config_resolved_from_env(self, tmp_path, files, monkeypatch):
+        env_cfg = tmp_path / "env-config.yaml"
+        env_cfg.write_text("{}")
+        monkeypatch.setenv("CEPHFORGE_CONFIG", str(env_cfg))
+        inputs = _validate(tmp_path, files)
+        assert inputs.config == env_cfg
+
+    def test_config_and_credentials_may_both_be_omitted(self, tmp_path, files):
+        argv = _argv(tmp_path, files)
+        index = argv.index("--credentials")
+        del argv[index : index + 2]
+        inputs = status_cmd.validate_inputs(cli.build_parser().parse_args(argv))
+        assert inputs.config is None
+        assert inputs.credentials is None
+
+    def test_missing_config_file(self, tmp_path, files):
+        with pytest.raises(ValidationError, match="--config"):
+            _validate(tmp_path, files, "--config", str(tmp_path / "none.yaml"))
+
+    def test_missing_credentials_file(self, tmp_path, files):
+        args = cli.build_parser().parse_args(_argv(tmp_path, files))
+        args.credentials = tmp_path / "none.yaml"
+        with pytest.raises(ValidationError, match="--credentials"):
+            status_cmd.validate_inputs(args)
 
     def test_run_id_is_optional(self, tmp_path, files):
         assert _validate(tmp_path, files).run_id is None
@@ -339,7 +370,7 @@ class TestCommand:
 
     @pytest.mark.parametrize(
         "option",
-        ["--topology", "--provider", "--output-cluster-conf", "--env", "--credentials"],
+        ["--topology", "--provider", "--output-cluster-conf", "--env"],
     )
     def test_required_options(self, tmp_path, files, option, capsys):
         argv = _argv(tmp_path, files)

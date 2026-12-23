@@ -6,12 +6,13 @@ The optional YAML file (``--config`` or ``~/.cephforge.yaml``) has a
     manifest:
       url: https://raw.githubusercontent.com/ibmstorage/qe-ceph-manifest
       ref: main
-      token_env: QE_CEPH_MANIFEST_TOKEN
+      token: sample-manifest-token
+      # or token_env: QE_CEPH_MANIFEST_TOKEN
       releases:
         community: [main, squid]
 
-The access token is never stored in the file: ``token_env`` names the
-environment variable that holds it. Other top-level keys are ignored.
+The access token may be supplied directly via ``token`` or via ``token_env``
+naming the environment variable that holds it. Other top-level keys are ignored.
 """
 
 import os
@@ -21,15 +22,27 @@ from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Tuple
 from urllib.parse import urlsplit
 
-from cephforge.core.config import expand_path, load_yaml_mapping
+from cephforge.core.config import (
+    DEFAULT_CONFIG_FILE,
+    load_yaml_mapping,
+    resolve_config_path,
+)
 from cephforge.core.exceptions import ValidationError
 from cephforge.manifest.models import FLAVORS, KNOWN_RELEASES, NAME_RE
 
 DEFAULT_URL = "https://raw.githubusercontent.com/ibmstorage/qe-ceph-manifest"
 DEFAULT_REF = "main"
-DEFAULT_CONFIG_FILE = "~/.cephforge.yaml"
 
-_KEYS = {"url", "ref", "token_env", "releases"}
+__all__ = [
+    "DEFAULT_CONFIG_FILE",
+    "DEFAULT_REF",
+    "DEFAULT_URL",
+    "ManifestConfig",
+    "load_config",
+    "parse_config",
+]
+
+_KEYS = {"url", "ref", "token", "token_env", "releases"}
 _REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
 _ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 
@@ -80,7 +93,13 @@ def _validate_ref(value: Any) -> str:
     return value.strip("/")
 
 
-def _resolve_token(value: Any, environ: Mapping[str, str]) -> str:
+def _resolve_token(section: Mapping[str, Any], environ: Mapping[str, str]) -> str:
+    direct = section.get("token")
+    if direct is not None:
+        if not isinstance(direct, str) or not direct.strip():
+            raise ValidationError("manifest.token must be a non-empty string.")
+        return direct.strip()
+    value = section.get("token_env")
     if value is None:
         return ""
     if not isinstance(value, str) or not _ENV_NAME_RE.match(value):
@@ -140,7 +159,7 @@ def parse_config(
     return ManifestConfig(
         url=_validate_url(section.get("url", DEFAULT_URL)),
         ref=_validate_ref(section.get("ref", DEFAULT_REF)),
-        token=_resolve_token(section.get("token_env"), environ),
+        token=_resolve_token(section, environ),
         releases=_validate_releases(section.get("releases", {})),
     )
 
@@ -150,17 +169,16 @@ def load_config(
     environ: Optional[Mapping[str, str]] = None,
     default_file: Optional[Path] = None,
 ) -> ManifestConfig:
-    """Load the manifest settings.
+    """Load the manifest settings using unified configuration resolution.
 
     Args:
-        path: ``--config`` file; it must exist.
+        path: ``--config`` file; it must exist if given.
         environ: Environment holding the token (default ``os.environ``).
         default_file: File used without ``path`` if it exists (default
             ``~/.cephforge.yaml``); without any file the defaults apply.
     """
-    if path is not None:
-        return parse_config(load_yaml_mapping(path, "--config"), environ)
-    candidate = default_file or expand_path(DEFAULT_CONFIG_FILE)
-    if candidate.is_file():
-        return parse_config(load_yaml_mapping(candidate, DEFAULT_CONFIG_FILE), environ)
+    env = os.environ if environ is None else environ
+    resolved = resolve_config_path(path, env, default_file=default_file)
+    if resolved is not None:
+        return parse_config(load_yaml_mapping(resolved, "--config"), env)
     return ManifestConfig()

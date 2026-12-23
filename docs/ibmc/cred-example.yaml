@@ -1,6 +1,8 @@
 ---
-# Placeholder credential file for --provider ibmc.
-# Use with: --credentials <your copy> [--custom-config ibmc_vpc=<name>]
+# Placeholder file for --provider ibmc, in the unified schema.
+# Use it as ~/.cephforge.yaml, with --config <your copy> or with
+# --credentials <your copy> (which overrides the --config / ~/.cephforge.yaml
+# values) [--custom-config ibmc_vpc=<name>].
 # Never commit a filled-in copy. The values below are fake: they only satisfy
 # the format checks; replace every one of them (tests/unit/test_conf_examples.py
 # loads this file through the provider validation).
@@ -9,12 +11,12 @@
 # conf/providers/ibmc/<name>.yaml; values of that file win over the same-named
 # values here.
 
-globals:
-  ibm-credentials:
+provider:
+  ibmc:
     # IBM Cloud API key (required)
-    access-key: "example-api-key-replace-me"
+    api_key: "example-api-key-replace-me"
     # Regional VPC API endpoint of your region (https only)
-    service-url: "https://vpc.example.invalid/v1"
+    service_url: "https://vpc.example.invalid/v1"
     # UUID of the resource group the instances are created in (required)
     resource_group_id: "example-resource-group-id"
     # GUID of the DNS Services instance that holds the zone (required)
