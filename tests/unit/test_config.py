@@ -155,6 +155,11 @@ class TestResolveConfigPath:
         with pytest.raises(ValidationError, match="--config"):
             config.resolve_config_path(tmp_path, {})
 
+    def test_empty_string_cli_config_is_rejected(self, home):
+        (home / ".cephforge.yaml").write_text("a: 3\n")
+        with pytest.raises(ValidationError, match="--config"):
+            config.resolve_config_path("", {})
+
 
 class TestDeepMerge:
     def test_nested_mappings_are_merged_key_by_key(self):

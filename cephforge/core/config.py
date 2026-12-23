@@ -189,7 +189,7 @@ def resolve_config_path(
             that is not an existing file.
     """
     env = os.environ if environ is None else environ
-    if config:
+    if config is not None:
         path = expand_path(config)
         if not path.is_file():
             raise ValidationError("--config: the file does not exist.")
@@ -216,7 +216,7 @@ def resolve_merged_config(
     resolved = resolve_config_path(config_path, environ)
     if resolved is not None:
         merged = load_yaml_mapping(resolved, "--config")
-    if credentials_path:
+    if credentials_path is not None:
         merged = deep_merge(
             merged, load_yaml_mapping(credentials_path, "--credentials")
         )
