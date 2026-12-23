@@ -1,6 +1,8 @@
 ---
-# Placeholder credential file for --provider onecloud.
-# Use with: --credentials <your copy> [-c onecloud_site=<site>]
+# Placeholder file for --provider onecloud, in the unified schema.
+# Use it as ~/.cephforge.yaml, with --config <your copy> or with
+# --credentials <your copy> (which overrides the --config / ~/.cephforge.yaml
+# values) [-c onecloud_site=<site>].
 # Never commit a filled-in copy. The values below are fake: they only satisfy
 # the format checks; replace every one of them (tests/unit/test_conf_examples.py
 # loads this file through the provider validation).
@@ -9,12 +11,15 @@
 # come from the OS configuration (conf/os/onecloud/); the keys of this file
 # and -c onecloud_* options win over it.
 
-globals:
-  onecloud-credentials:
+provider:
+  onecloud:
     # API token (JWT) of the OneCloud portal (required)
     api_key: "example-api-token-replace-me"
     # API endpoint (https only; the certificate is always verified)
     base_url: "https://onecloud.example.invalid/api/v3"
+    # Optional: portal user name and password
+    # username: "<user>"
+    # password: "<password>"
     # User of the cloud image (default onecloud-user)
     ssh_user: "onecloud-user"
     # Key for the first login (CISO certificate key) and its passphrase

@@ -33,7 +33,7 @@ def make_waiter(interval: float = 30.0) -> Waiter:
 
 
 def make_cloud_cred(**overrides: Any) -> Dict[str, Any]:
-    """Return a valid ``--credentials`` mapping (fake values)."""
+    """Return a valid unified configuration mapping (fake values)."""
     section: Dict[str, Any] = {
         "api_key": PLACEHOLDER_TOKEN,
         "base_url": BASE_URL,
@@ -44,7 +44,7 @@ def make_cloud_cred(**overrides: Any) -> Dict[str, Any]:
         "site": "POK",
     }
     section.update(overrides)
-    return {"globals": {"onecloud-credentials": section}}
+    return {"provider": {"onecloud": section}}
 
 
 def make_vm_conf(**create: Any) -> Dict[str, Any]:

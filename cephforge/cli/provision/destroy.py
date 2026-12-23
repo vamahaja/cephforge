@@ -12,6 +12,7 @@ from cephforge.cli.provision.common import (
 )
 from cephforge.cli.provision.common import (
     execute_provision_command,
+    require_optional_file,
     validate_env,
     validate_ocpvirt_namespace,
     validate_provider,
@@ -53,13 +54,19 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         metavar="NAME",
         help="Environment name used for the instances ('.' is replaced by '-').",
     )
-    required.add_argument(
-        "--credentials",
-        required=True,
+    parser.add_argument(
+        "--config",
         metavar="FILE",
-        help="Credentials file.",
+        help="Base configuration file (default: $CEPHFORGE_CONFIG or "
+        "~/.cephforge.yaml if present).",
     )
-
+    parser.add_argument(
+        "--credentials",
+        required=False,
+        default=None,
+        metavar="FILE",
+        help="Credentials file; its sections override the base configuration.",
+    )
     parser.add_argument(
         "-c",
         "--custom-config",
@@ -96,7 +103,8 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
     """Validate parsed arguments before any resource is touched."""
     provider = validate_provider(args.provider)
     topology = _require_file(args.topology, "--topology")
-    credentials = _require_file(args.credentials, "--credentials")
+    config = require_optional_file(args.config, "--config")
+    credentials = require_optional_file(args.credentials, "--credentials")
     env = validate_env(args.env)
 
     custom_config = parse_custom_config(args.custom_config)
@@ -107,6 +115,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
         provider=provider,
         topology=topology,
         env=env,
+        config=config,
         credentials=credentials,
         custom_config=custom_config,
     )

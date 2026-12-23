@@ -86,6 +86,295 @@ class TestLoadYaml:
             config.load_yaml_file(tmp_path / "none.yaml", "--x")
 
 
+class TestResolveConfigPath:
+    @pytest.fixture(autouse=True)
+    def home(self, tmp_path, monkeypatch):
+        """Point ``~`` at an empty directory so the real home is never read."""
+        home = tmp_path / "home"
+        home.mkdir()
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.delenv(config.ENV_CONFIG_VAR, raising=False)
+        return home
+
+    def test_cli_config_has_highest_precedence(self, tmp_path, home):
+        cli = tmp_path / "cli.yaml"
+        env = tmp_path / "env.yaml"
+        cli.write_text("a: 1\n")
+        env.write_text("a: 2\n")
+        (home / ".cephforge.yaml").write_text("a: 3\n")
+        resolved = config.resolve_config_path(cli, {config.ENV_CONFIG_VAR: str(env)})
+        assert resolved == cli
+
+    def test_env_var_used_without_cli_config(self, tmp_path, home):
+        env = tmp_path / "env.yaml"
+        env.write_text("a: 2\n")
+        (home / ".cephforge.yaml").write_text("a: 3\n")
+        resolved = config.resolve_config_path(None, {config.ENV_CONFIG_VAR: str(env)})
+        assert resolved == env
+
+    def test_environ_defaults_to_process_environment(self, tmp_path, monkeypatch):
+        env = tmp_path / "env.yaml"
+        env.write_text("a: 2\n")
+        monkeypatch.setenv(config.ENV_CONFIG_VAR, str(env))
+        assert config.resolve_config_path(None) == env
+
+    def test_home_file_is_the_fallback(self, home):
+        default = home / ".cephforge.yaml"
+        default.write_text("a: 3\n")
+        assert config.resolve_config_path(None, {}) == default
+
+    def test_empty_env_var_falls_back_to_home_file(self, home):
+        default = home / ".cephforge.yaml"
+        default.write_text("a: 3\n")
+        resolved = config.resolve_config_path(None, {config.ENV_CONFIG_VAR: ""})
+        assert resolved == default
+
+    def test_no_source_gives_none(self):
+        assert config.resolve_config_path(None, {}) is None
+
+    def test_missing_cli_config_is_rejected(self, tmp_path, home):
+        (home / ".cephforge.yaml").write_text("a: 3\n")
+        with pytest.raises(ValidationError, match="--config"):
+            config.resolve_config_path(tmp_path / "none.yaml", {})
+
+    def test_missing_cli_config_is_not_replaced_by_env_var(self, tmp_path):
+        env = tmp_path / "env.yaml"
+        env.write_text("a: 2\n")
+        with pytest.raises(ValidationError, match="--config"):
+            config.resolve_config_path(
+                tmp_path / "none.yaml", {config.ENV_CONFIG_VAR: str(env)}
+            )
+
+    def test_missing_env_config_is_rejected(self, tmp_path, home):
+        (home / ".cephforge.yaml").write_text("a: 3\n")
+        environ = {config.ENV_CONFIG_VAR: str(tmp_path / "none.yaml")}
+        with pytest.raises(ValidationError, match=config.ENV_CONFIG_VAR):
+            config.resolve_config_path(None, environ)
+
+    def test_directory_is_not_a_config_file(self, tmp_path):
+        with pytest.raises(ValidationError, match="--config"):
+            config.resolve_config_path(tmp_path, {})
+
+
+class TestDeepMerge:
+    def test_nested_mappings_are_merged_key_by_key(self):
+        base = {
+            "provider": {"ocpvirt": {"server": "a", "token": "t"}, "ibmc": {"x": 1}}
+        }
+        overlay = {"provider": {"ocpvirt": {"token": "new"}}}
+        assert config.deep_merge(base, overlay) == {
+            "provider": {"ocpvirt": {"server": "a", "token": "new"}, "ibmc": {"x": 1}}
+        }
+
+    def test_overlay_adds_new_keys(self):
+        assert config.deep_merge({"a": 1}, {"b": 2}) == {"a": 1, "b": 2}
+
+    @pytest.mark.parametrize("value", ["text", 5, None, ["x"], True])
+    def test_non_mapping_overlay_replaces_a_mapping(self, value):
+        assert config.deep_merge({"a": {"b": 1}}, {"a": value}) == {"a": value}
+
+    def test_mapping_overlay_replaces_a_scalar(self):
+        assert config.deep_merge({"a": 1}, {"a": {"b": 2}}) == {"a": {"b": 2}}
+
+    def test_lists_are_replaced_not_concatenated(self):
+        assert config.deep_merge({"a": [1, 2]}, {"a": [3]}) == {"a": [3]}
+
+    def test_empty_overlay_returns_a_copy_of_base(self):
+        base = {"a": {"b": 1}}
+        assert config.deep_merge(base, {}) == base
+
+    def test_empty_base_returns_overlay_content(self):
+        assert config.deep_merge({}, {"a": {"b": 1}}) == {"a": {"b": 1}}
+
+    def test_both_empty(self):
+        assert config.deep_merge({}, {}) == {}
+
+    def test_inputs_are_not_modified(self):
+        base = {"a": {"b": 1}}
+        overlay = {"a": {"c": 2}}
+        config.deep_merge(base, overlay)
+        assert base == {"a": {"b": 1}}
+        assert overlay == {"a": {"c": 2}}
+
+
+class TestResolveMergedConfig:
+    @pytest.fixture(autouse=True)
+    def home(self, tmp_path, monkeypatch):
+        home = tmp_path / "home"
+        home.mkdir()
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.delenv(config.ENV_CONFIG_VAR, raising=False)
+        return home
+
+    def test_nothing_given_gives_empty_mapping(self):
+        assert config.resolve_merged_config() == {}
+
+    def test_base_config_only(self, tmp_path):
+        base = tmp_path / "base.yaml"
+        base.write_text(yaml.safe_dump({"manifest": {"token": "t"}}))
+        assert config.resolve_merged_config(base) == {"manifest": {"token": "t"}}
+
+    def test_credentials_only(self, tmp_path):
+        cred = tmp_path / "cred.yaml"
+        cred.write_text(yaml.safe_dump({"provider": {"ibmc": {"api_key": "k"}}}))
+        merged = config.resolve_merged_config(None, cred)
+        assert merged == {"provider": {"ibmc": {"api_key": "k"}}}
+
+    def test_credentials_overlay_the_base_config(self, tmp_path):
+        base = tmp_path / "base.yaml"
+        base.write_text(
+            yaml.safe_dump(
+                {
+                    "provider": {"ocpvirt": {"server": "s", "token": "base"}},
+                    "manifest": {"token": "m"},
+                }
+            )
+        )
+        cred = tmp_path / "cred.yaml"
+        cred.write_text(
+            yaml.safe_dump(
+                {
+                    "provider": {
+                        "ocpvirt": {"token": "override"},
+                        "ibmc": {"api_key": "k"},
+                    }
+                }
+            )
+        )
+        assert config.resolve_merged_config(base, cred) == {
+            "provider": {
+                "ocpvirt": {"server": "s", "token": "override"},
+                "ibmc": {"api_key": "k"},
+            },
+            "manifest": {"token": "m"},
+        }
+
+    def test_env_config_is_the_base(self, tmp_path):
+        base = tmp_path / "env.yaml"
+        base.write_text("a: 1\n")
+        cred = tmp_path / "cred.yaml"
+        cred.write_text("b: 2\n")
+        merged = config.resolve_merged_config(
+            None, cred, {config.ENV_CONFIG_VAR: str(base)}
+        )
+        assert merged == {"a": 1, "b": 2}
+
+    def test_home_config_is_the_base(self, home, tmp_path):
+        (home / ".cephforge.yaml").write_text("a: 1\n")
+        cred = tmp_path / "cred.yaml"
+        cred.write_text("a: 2\n")
+        assert config.resolve_merged_config(None, cred, {}) == {"a": 2}
+
+    def test_empty_credentials_file_keeps_base(self, tmp_path):
+        base = tmp_path / "base.yaml"
+        base.write_text("a: 1\n")
+        cred = tmp_path / "cred.yaml"
+        cred.write_text("")
+        assert config.resolve_merged_config(base, cred) == {"a": 1}
+
+    def test_missing_config_is_rejected(self, tmp_path):
+        with pytest.raises(ValidationError, match="--config"):
+            config.resolve_merged_config(tmp_path / "none.yaml")
+
+    def test_missing_credentials_file_is_rejected(self, tmp_path):
+        with pytest.raises(ValidationError, match="--credentials"):
+            config.resolve_merged_config(None, tmp_path / "none.yaml")
+
+    def test_non_mapping_credentials_rejected(self, tmp_path):
+        cred = tmp_path / "cred.yaml"
+        cred.write_text("- a\n")
+        with pytest.raises(ValidationError, match="--credentials"):
+            config.resolve_merged_config(None, cred)
+
+    def test_non_mapping_config_rejected(self, tmp_path):
+        base = tmp_path / "base.yaml"
+        base.write_text("- a\n")
+        with pytest.raises(ValidationError, match="--config"):
+            config.resolve_merged_config(base)
+
+
+class TestRunInputs:
+    def test_config_and_credentials_are_optional(self, tmp_path):
+        inputs = config.RunInputs(provider="ibmc", topology=tmp_path, env="e")
+        assert inputs.config is None
+        assert inputs.credentials is None
+
+    def test_config_and_credentials_are_stored(self, tmp_path):
+        inputs = config.RunInputs(
+            provider="ibmc",
+            topology=tmp_path,
+            env="e",
+            config=tmp_path / "c.yaml",
+            credentials=tmp_path / "k.yaml",
+        )
+        assert inputs.config == tmp_path / "c.yaml"
+        assert inputs.credentials == tmp_path / "k.yaml"
+
+
+class TestPrepareRunConfig:
+    @pytest.fixture(autouse=True)
+    def home(self, tmp_path, monkeypatch):
+        home = tmp_path / "home"
+        home.mkdir()
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.delenv(config.ENV_CONFIG_VAR, raising=False)
+        return home
+
+    @staticmethod
+    def _inputs(tmp_path, **kwargs):
+        topology = tmp_path / "topology.yaml"
+        topology.write_text(
+            yaml.safe_dump(
+                {"globals": [{"ceph-cluster": {"node1": {"role": ["mon"]}}}]}
+            )
+        )
+        os_conf = tmp_path / "os-conf.yaml"
+        os_conf.write_text(
+            yaml.safe_dump({"instance": {"create": {"image-name": "rhel-9"}}})
+        )
+        return config.RunInputs(
+            provider="ibmc",
+            topology=topology,
+            env="env",
+            os_conf=os_conf,
+            **kwargs,
+        )
+
+    def test_runs_without_config_or_credentials(self, tmp_path):
+        prepared = config.prepare_run(self._inputs(tmp_path), tmp_path)
+        assert prepared.credentials == {}
+
+    def test_merges_config_and_credentials(self, tmp_path):
+        base = tmp_path / "base.yaml"
+        base.write_text(yaml.safe_dump({"provider": {"ibmc": {"api_key": "a"}}}))
+        cred = tmp_path / "cred.yaml"
+        cred.write_text(yaml.safe_dump({"provider": {"ibmc": {"api_key": "b"}}}))
+        inputs = self._inputs(tmp_path, config=base, credentials=cred)
+        prepared = config.prepare_run(inputs, tmp_path)
+        assert prepared.credentials == {"provider": {"ibmc": {"api_key": "b"}}}
+
+    def test_uses_home_config_when_nothing_is_given(self, tmp_path, home):
+        (home / ".cephforge.yaml").write_text(
+            yaml.safe_dump({"provider": {"ibmc": {"api_key": "h"}}})
+        )
+        prepared = config.prepare_run(self._inputs(tmp_path), tmp_path)
+        assert prepared.credentials == {"provider": {"ibmc": {"api_key": "h"}}}
+
+    def test_topology_run_merges_config_and_credentials(self, tmp_path):
+        base = tmp_path / "base.yaml"
+        base.write_text(yaml.safe_dump({"a": {"b": 1}}))
+        cred = tmp_path / "cred.yaml"
+        cred.write_text(yaml.safe_dump({"a": {"c": 2}}))
+        inputs = self._inputs(tmp_path, config=base, credentials=cred)
+        prepared = config.prepare_topology_run(inputs, tmp_path)
+        assert prepared.credentials == {"a": {"b": 1, "c": 2}}
+
+    def test_missing_config_is_rejected(self, tmp_path):
+        inputs = self._inputs(tmp_path, config=tmp_path / "none.yaml")
+        with pytest.raises(ValidationError, match="--config"):
+            config.prepare_run(inputs, tmp_path)
+
+
 class TestValidateConf:
     def test_valid_nodeN_keys(self):
         config.validate_conf(

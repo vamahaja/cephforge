@@ -80,7 +80,7 @@ class TestValidateCredentials:
 
     def test_missing_key(self, api):
         cred = make_cloud_cred()
-        del cred["globals"]["onecloud-credentials"]["base_url"]
+        del cred["provider"]["onecloud"]["base_url"]
         with pytest.raises(ValidationError, match="base_url"):
             make_provider(api, cred=cred).validate_credentials()
 

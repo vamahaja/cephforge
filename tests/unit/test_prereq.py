@@ -66,7 +66,7 @@ def _base_argv(tmp_path, *extra):
             encoding="utf-8",
         )
     if not creds.exists():
-        creds.write_text("globals: {}\n", encoding="utf-8")
+        creds.write_text("{}\n", encoding="utf-8")
     return [
         "provision",
         "up",
@@ -227,10 +227,8 @@ class TestResolveRepos:
 
     def test_local_falls_back_to_credentials(self):
         creds = {
-            "globals": {
-                "repo": {
-                    "local": {"rhel-9": ["https://cred.example.invalid/baseos.repo"]}
-                }
+            "repositories": {
+                "local": {"rhel-9": ["https://cred.example.invalid/baseos.repo"]}
             }
         }
         assert prereq.resolve_repos({}, {}, creds, "rhel-9") == (
@@ -238,6 +236,21 @@ class TestResolveRepos:
             (),
             ("https://cred.example.invalid/baseos.repo",),
         )
+
+    def test_legacy_local_repo_format_is_ignored(self):
+        creds = {
+            "globals": {
+                "repo": {
+                    "local": {"rhel-9": ["https://cred.example.invalid/baseos.repo"]}
+                }
+            },
+            "repo": {"local": {"rhel-9": ["https://cred.example.invalid/baseos.repo"]}},
+        }
+        assert prereq.resolve_repos({}, {}, creds, "rhel-9") == ((), (), ())
+
+    def test_local_repos_of_other_os_are_not_used(self):
+        creds = {"repositories": {"local": {"rhel-10": ["https://x.example.invalid"]}}}
+        assert prereq.resolve_repos({}, {}, creds, "rhel-9") == ((), (), ())
 
     def test_invalid_repos_section_raises(self):
         with pytest.raises(ValidationError):
@@ -290,9 +303,18 @@ class TestPrereqExecution:
         with pytest.raises(ValidationError):
             prereq.configure_os_repos(node, plan_cdn, {})
 
-        creds = {
+        legacy = {
             "globals": {
                 "cdn_credentials": {"username": "u", "password": "secret-password"}
+            },
+            "cdn_credentials": {"username": "u", "password": "secret-password"},
+        }
+        with pytest.raises(ValidationError):
+            prereq.configure_os_repos(node, plan_cdn, legacy)
+
+        creds = {
+            "subscription-manager": {
+                "cdn": {"username": "u", "password": "secret-password"}
             }
         }
         prereq.configure_os_repos(node, plan_cdn, creds)
@@ -311,6 +333,24 @@ class TestPrereqExecution:
         prereq.configure_os_repos(node, plan_local, {})
         cmds = [call.args[0] for call in node.exec_command.call_args_list]
         assert any("dnf config-manager --add-repo" in c for c in cmds)
+
+    def test_stage_mode_uses_stage_subscription_credentials(self):
+        node = _make_node()
+        plan = prereq.PrereqPlan(
+            os_id="rhel",
+            version_id="9.6",
+            os_key="rhel-9",
+            repo_mode="stage",
+            stage_repos=("rhel-9-for-x86_64-baseos-rpms",),
+        )
+        only_cdn = {"subscription-manager": {"cdn": {"username": "u", "password": "p"}}}
+        with pytest.raises(ValidationError):
+            prereq.configure_os_repos(node, plan, only_cdn)
+
+        creds = {"subscription-manager": {"stage": {"username": "u", "password": "p"}}}
+        prereq.configure_os_repos(node, plan, creds)
+        cmds = [call.args[0] for call in node.exec_command.call_args_list]
+        assert any("subscription-manager register" in c for c in cmds)
 
     def test_install_packages_client_and_skip_upgrade(self):
         node = _make_node(roles=["client"])

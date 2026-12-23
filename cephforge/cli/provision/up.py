@@ -17,6 +17,7 @@ from cephforge.cli.provision.common import (
 )
 from cephforge.cli.provision.common import (
     execute_provision_command,
+    require_optional_file,
     validate_env,
     validate_ocpvirt_namespace,
     validate_provider,
@@ -86,11 +87,18 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help="Environment name used for the instances ('.' is replaced by '-').",
     )
 
-    required.add_argument(
-        "--credentials",
-        required=True,
+    parser.add_argument(
+        "--config",
         metavar="FILE",
-        help="Credentials file.",
+        help="Base configuration file (default: $CEPHFORGE_CONFIG or "
+        "~/.cephforge.yaml if present).",
+    )
+    parser.add_argument(
+        "--credentials",
+        required=False,
+        default=None,
+        metavar="FILE",
+        help="Credentials file; its sections override the base configuration.",
     )
     parser.add_argument(
         "--image",
@@ -238,7 +246,8 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
 
     topology = _require_file(args.topology, "--topology")
     os_conf = _require_file(args.os_conf, "--os-conf")
-    credentials = _require_file(args.credentials, "--credentials")
+    config = require_optional_file(args.config, "--config")
+    credentials = require_optional_file(args.credentials, "--credentials")
 
     output_cluster_conf = expand_path(args.output_cluster_conf).absolute()
     _check_output_cluster_conf(
@@ -246,6 +255,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
         {
             "--topology": topology,
             "--os-conf": os_conf,
+            "--config": config,
             "--credentials": credentials,
         },
     )
@@ -280,6 +290,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
         os_conf=os_conf,
         output_cluster_conf=output_cluster_conf,
         env=env,
+        config=config,
         credentials=credentials,
         image=image,
         ssh_private_key=ssh_private_key,

@@ -10,7 +10,7 @@ cluster-conf.
 | Input | Purpose |
 | --- | --- |
 | `--topology` | Nodes, roles and data disks ([topologies](../../topologies/README.md)) |
-| `--credentials` | API token, endpoint, SSH keys and deployment defaults ([example file](cred-example.yaml)) |
+| `--config` / `--credentials` | API token, endpoint, SSH keys and deployment defaults, in the `provider.onecloud` section ([example file](cred-example.yaml)) |
 | `-c onecloud_*=<value>` | Optional per-run overrides of the deployment |
 | `--os-conf` | Site, project, group, VLAN, image and resource profile ([OS configurations](../../conf/os/README.md)) |
 | `--output-cluster-conf` | File to which the generated cluster-conf is written |
@@ -18,14 +18,18 @@ cluster-conf.
 OneCloud ignores cloud-init user data, so the OS configurations have no `setup`
 section and a node `cloud-data` is not used.
 
-## Credentials (`--credentials`)
+## Credentials (`provider.onecloud`)
 
-Copy the [example credentials file](cred-example.yaml), fill in the secrets and keep your
-copy outside the repository.
+The authentication is the `provider.onecloud` section of the configuration. It
+can be in `~/.cephforge.yaml`, in the file of `--config` / `CEPHFORGE_CONFIG`
+or in the `--credentials` file, which is deep-merged over the others and wins
+(see the [provision guide](../provision/README.md#up)). Copy the
+[example file](cred-example.yaml), fill in the secrets and keep your copy
+outside the repository.
 
 ```yaml
-globals:
-  onecloud-credentials:
+provider:
+  onecloud:
     api_key: "<jwt-token>"
     base_url: "https://<portal>/api/v3"
     ssh_user: "onecloud-user"
@@ -39,6 +43,7 @@ globals:
 | --- | --- | --- |
 | `api_key` | Yes | API token (JWT) of the OneCloud portal |
 | `base_url` | Yes | API endpoint (`https://` only); the certificate is always verified |
+| `username`, `password` | No | Portal user name and password |
 | `ssh_user` | No | User of the cloud image (default `onecloud-user`) |
 | `bootstrap_key_path` | No | Key of the first login (CISO certificate key) |
 | `bootstrap_key_password` | No | Passphrase of the bootstrap key |
@@ -84,7 +89,7 @@ instance:
 ### Precedence
 
 Each deployment value is taken from the first source that sets it:
-`-c onecloud_*` > credentials file > OS configuration > built-in default
+`-c onecloud_*` > `provider.onecloud` > OS configuration > built-in default
 (site `POK`, group `1`, resources `small`, arch `x86_64`). Project, VLAN and
 image have no default: the API picks one when none is set. The ids in the
 shipped OS configurations are placeholders; replace them with the ids of your

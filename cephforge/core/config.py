@@ -17,6 +17,8 @@ import yaml
 from cephforge.core.exceptions import ValidationError
 from cephforge.core.logger import get_logger
 
+DEFAULT_CONFIG_FILE = "~/.cephforge.yaml"
+ENV_CONFIG_VAR = "CEPHFORGE_CONFIG"
 SUPPORTED_CLOUDS = ("ibmc", "onecloud", "ocpvirt")
 REPO_MODES = ("auto", "cdn", "stage", "local")
 
@@ -60,7 +62,8 @@ class RunInputs:
     provider: str
     topology: Path
     env: str
-    credentials: Path
+    config: Optional[Path] = None
+    credentials: Optional[Path] = None
     os_conf: Optional[Path] = None
     output_cluster_conf: Optional[Path] = None
     image: Optional[str] = None
@@ -153,6 +156,71 @@ def load_yaml_mapping(path: Any, label: str = "file") -> Dict[str, Any]:
     if not isinstance(content, dict):
         raise ValidationError(f"The file provided to {label} must contain a mapping.")
     return content
+
+
+def deep_merge(base: Mapping[str, Any], overlay: Mapping[str, Any]) -> Dict[str, Any]:
+    """Return a new dict with ``overlay`` recursively merged over ``base``.
+
+    Nested mappings are merged key by key; any other overlay value (including
+    lists) replaces the base value. Neither input is modified.
+    """
+    merged: Dict[str, Any] = dict(base)
+    for key, value in overlay.items():
+        current = merged.get(key)
+        if isinstance(current, Mapping) and isinstance(value, Mapping):
+            merged[key] = deep_merge(current, value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def resolve_config_path(
+    config: Optional[Any],
+    environ: Optional[Mapping[str, str]] = None,
+    default_file: Optional[Path] = None,
+) -> Optional[Path]:
+    """Return the base configuration file, or None when there is none.
+
+    Precedence: ``--config``, the ``CEPHFORGE_CONFIG`` environment variable,
+    then ``~/.cephforge.yaml`` (or ``default_file``) when it exists.
+
+    Raises:
+        ValidationError: If ``--config`` or ``CEPHFORGE_CONFIG`` names a path
+            that is not an existing file.
+    """
+    env = os.environ if environ is None else environ
+    if config:
+        path = expand_path(config)
+        if not path.is_file():
+            raise ValidationError("--config: the file does not exist.")
+        return path
+    env_value = env.get(ENV_CONFIG_VAR)
+    if env_value:
+        path = expand_path(env_value)
+        if not path.is_file():
+            raise ValidationError(
+                f"{ENV_CONFIG_VAR}: the file does not exist or is not a file."
+            )
+        return path
+    default = default_file or expand_path(DEFAULT_CONFIG_FILE)
+    return default if default.is_file() else None
+
+
+def resolve_merged_config(
+    config_path: Optional[Any] = None,
+    credentials_path: Optional[Any] = None,
+    environ: Optional[Mapping[str, str]] = None,
+) -> Dict[str, Any]:
+    """Load the base configuration and overlay the credentials file on it."""
+    merged: Dict[str, Any] = {}
+    resolved = resolve_config_path(config_path, environ)
+    if resolved is not None:
+        merged = load_yaml_mapping(resolved, "--config")
+    if credentials_path:
+        merged = deep_merge(
+            merged, load_yaml_mapping(credentials_path, "--credentials")
+        )
+    return merged
 
 
 def _node_entries(ceph_cluster: Mapping[str, Any], cluster_idx: int) -> Dict[str, Any]:
@@ -568,8 +636,9 @@ class PreparedRun:
 def prepare_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
     """Load the YAML inputs, validate them and prepare the OS configurations.
 
-    The credentials are only checked to be a YAML mapping here; their
-    content is interpreted by the provider. The image and SSH key overrides
+    The base configuration and credentials are only checked to be YAML
+    mappings and merged here; their content is interpreted by the provider.
+    The image and SSH key overrides
     are applied to the OS configurations (copies are written to ``run_dir``).
     """
     logger = get_logger("cli")
@@ -579,7 +648,7 @@ def prepare_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
 
     topology = load_yaml_mapping(inputs.topology, "--topology")
     os_conf = load_yaml_mapping(inputs.os_conf, "--os-conf")
-    credentials = load_yaml_mapping(inputs.credentials, "--credentials")
+    credentials = resolve_merged_config(inputs.config, inputs.credentials)
 
     logger.info(
         "Provider: %s, topology: %s, OS configuration: %s, env: %s",
@@ -605,7 +674,7 @@ def prepare_topology_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
     logger = get_logger("cli")
     topology = load_yaml_mapping(inputs.topology, "--topology")
     validate_conf(topology)
-    credentials = load_yaml_mapping(inputs.credentials, "--credentials")
+    credentials = resolve_merged_config(inputs.config, inputs.credentials)
     logger.info(
         "Provider: %s, topology: %s, env: %s",
         inputs.provider,

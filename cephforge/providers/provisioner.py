@@ -144,10 +144,15 @@ class Provisioner:
 
     def _protected_paths(self) -> List[Path]:
         """Input files that the cluster-conf must never overwrite."""
-        paths: List[Path] = [self.inputs.topology, self.inputs.credentials]
+        paths: List[Path] = [self.inputs.topology]
         if self.inputs.os_conf:
             paths.append(self.inputs.os_conf)
-        for optional in (self.inputs.ssh_private_key, self.inputs.ssh_pub_key):
+        for optional in (
+            self.inputs.config,
+            self.inputs.credentials,
+            self.inputs.ssh_private_key,
+            self.inputs.ssh_pub_key,
+        ):
             if optional:
                 paths.append(optional)
         return paths

@@ -17,15 +17,22 @@ uv run cephforge provision up \
     --output-cluster-conf <cluster-conf.yaml> \
     --provider <ocpvirt|ibmc|onecloud> \
     --env <name> \
-    --credentials <credentials.yaml> \
+    [--config <config.yaml>] \
+    [--credentials <credentials.yaml>] \
     -c <ocpvirt_namespace=namespace|ibmc_vpc=vpc-name|onecloud_site=site> \
     --ssh-private-key <path-to-private-key>
 ```
 
 See `uv run cephforge provision up --help` for all options.
 
-- `--credentials`: credentials file, see the examples for
-  [OCP Virtualization](../ocpvirt/cred-example.yaml),
+- `--config`: base configuration file. Without it the `CEPHFORGE_CONFIG`
+  environment variable is used, then `~/.cephforge.yaml` if it exists; without
+  any of them the base configuration is empty. A path given with `--config` or
+  `CEPHFORGE_CONFIG` must exist.
+- `--credentials`: optional credentials file in the same schema. Its sections
+  are deep-merged over the base configuration and override it. Either source
+  must supply the `provider.<name>` section of `--provider`. See the examples
+  for [OCP Virtualization](../ocpvirt/cred-example.yaml),
   [IBM Cloud VPC](../ibmc/cred-example.yaml) or
   [OneCloud](../onecloud/cred-example.yaml).
 - `--output-cluster-conf`: file to which the generated cluster-conf YAML is written
@@ -52,7 +59,7 @@ See `uv run cephforge provision up --help` for all options.
 - `--ssh-private-key`: key used to access the systems as `cephuser` (and
   `root`). Its public key (`<private key>.pub`, or `--ssh-pub-key`) is
   authorized for both users through the cloud-init user data. Without it the
-  `private_key_path` of the credentials file is used.
+  `private_key_path` of the `provider.<name>` section is used.
 - `--strict-host-key-checking`: only accept hosts from `known_hosts`. By
   default the host keys of newly created systems are accepted.
 - Concurrent SSH work is limited by `CEPHFORGE_CONNECT_CONCURRENCY`
@@ -64,6 +71,19 @@ hostname each system reports. The data disks are read before anything is
 deployed on the nodes, as OSDs claim the disks later. OneCloud nodes are
 logged in once with the bootstrap key through the system `ssh` client, which
 authorizes the regular key (see the [OneCloud guide](../onecloud/README.md)).
+
+### Configuration schema
+
+`--config`, `CEPHFORGE_CONFIG`, `~/.cephforge.yaml` and `--credentials` all use
+the same top-level schema; the legacy `globals.<provider>-credentials`,
+`cdn_credentials` and `repo.local` formats are rejected.
+
+| Section | Used by |
+| --- | --- |
+| `provider.ocpvirt`, `provider.ibmc`, `provider.onecloud` | The provider of `--provider`, see the provider guides. |
+| `subscription-manager.cdn`, `subscription-manager.stage` | OS prerequisites, see below. |
+| `repositories.local.<os>` | Local mirror repositories, see below. |
+| `manifest` | `cephforge manifest list`, see the [manifest guide](../manifest/README.md). |
 
 ### Prerequisites
 
@@ -89,9 +109,11 @@ no longer running and a warning is logged.
 | `--enable-fips` | `false` | Enable FIPS mode, reboot and verify (`yes\|no\|0\|1\|true\|false`). |
 | `--enable-firewall` | `false` | Start `firewalld` and verify active (`yes\|no\|0\|1\|true\|false`). |
 
-Optional subscription-manager (`cdn_credentials`, `stage_credentials`) and
-local mirror (`repo.local.<os>`) entries are read from the `--credentials`
-file alongside provider credentials. Subscription and local repository lists
+Optional subscription-manager (`subscription-manager.cdn`,
+`subscription-manager.stage`) and local mirror (`repositories.local.<os>`)
+entries are read from the resolved configuration (`--config` /
+`CEPHFORGE_CONFIG` / `~/.cephforge.yaml`, overlaid by `--credentials`)
+alongside the provider section. Subscription and local repository lists
 are configured under `repos` (`cdn`, `stage`, `local`) in `--os-conf` and can
 be overridden with `-c repos_cdn=<r1,r2>`, `-c repos_stage=<r1,r2>` or
 `-c repos_local=<u1,u2>`. In `auto` mode a RHEL node is registered with the
@@ -103,30 +125,31 @@ major version alone (`9`).
 #### Optional prerequisite credentials example
 
 ```yaml
-globals:
-  # Provider credentials (see the provider guides above)
+# Provider section (see the provider guides above)
+# provider:
+#   ...
 
-  # Optional: subscription-manager credentials (--repo-mode cdn or auto)
-  cdn_credentials:
+# Optional: subscription-manager credentials (--repo-mode cdn or auto)
+subscription-manager:
+  cdn:
     username: "example-rhsm-user"
     password: "example-password-replace-me"
     # serverurl: "https://subscription.example.invalid/subscription"
     # baseurl: "https://cdn.example.invalid"
-
-  # Optional: fallback subscription-manager credentials (--repo-mode stage or auto)
-  stage_credentials:
+  # Optional: fallback credentials (--repo-mode stage or auto)
+  stage:
     username: "example-stage-user"
     password: "example-password-replace-me"
     # serverurl: "https://subscription.stage.example.invalid/subscription"
     # baseurl: "https://cdn.stage.example.invalid"
 
-  # Optional: local mirror repos (--repo-mode local or auto fallback)
-  repo:
-    local:
-      rhel-9:
-        - "https://mirror.example.invalid/rhel-9/baseos.repo"
-      rhel-10:
-        - "https://mirror.example.invalid/rhel-10/baseos.repo"
+# Optional: local mirror repos (--repo-mode local or auto fallback)
+repositories:
+  local:
+    rhel-9:
+      - "https://mirror.example.invalid/rhel-9/baseos.repo"
+    rhel-10:
+      - "https://mirror.example.invalid/rhel-10/baseos.repo"
 ```
 
 Systems that were created are NOT deleted when a run fails or is interrupted;
@@ -145,12 +168,14 @@ uv run cephforge provision destroy \
     --topology <topology.yaml> \
     --provider <ocpvirt|ibmc|onecloud> \
     --env <name> \
-    --credentials <credentials.yaml> \
+    [--config <config.yaml>] \
+    [--credentials <credentials.yaml>] \
     -c <ocpvirt_namespace=namespace|ibmc_vpc=vpc-name|onecloud_site=site> \
     [--dry-run]
 ```
 
 Use `--dry-run` to discover and preview matching resources without deleting them.
+`--config` and `--credentials` resolve as described under [Up](#up).
 
 ## Exit codes
 

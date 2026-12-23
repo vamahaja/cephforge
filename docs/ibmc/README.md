@@ -12,25 +12,29 @@ guest image with its cloud-init:
 | Input | Purpose |
 | --- | --- |
 | `--topology` | Nodes, roles, data disks, optional placement ([topologies](../../topologies/README.md)) |
-| `--credentials` | API key, resource group, DNS service and VPC defaults ([example file](cred-example.yaml)) |
+| `--config` / `--credentials` | API key, resource group, DNS service and VPC defaults, in the `provider.ibmc` section ([example file](cred-example.yaml)) |
 | `-c ibmc_vpc=<name>` | Optional VPC platform file ([provider configurations](../../conf/providers/README.md)) |
 | `--os-conf` | Image, profile, key, security group and cloud-init ([OS configurations](../../conf/os/README.md)) |
 | `--output-cluster-conf` | File to which the generated cluster-conf is written |
 
 The platform file is optional. Without it, every VPC value comes from the
-credentials file and the OS configuration. A platform value wins over the same
-value of the credentials file.
+`provider.ibmc` section and the OS configuration. A platform value wins over
+the same value of the `provider.ibmc` section.
 
-## Credentials (`--credentials`)
+## Credentials (`provider.ibmc`)
 
-Copy the [example credentials file](cred-example.yaml), fill in the secrets and keep your
-copy outside the repository.
+The authentication is the `provider.ibmc` section of the configuration. It
+can be in `~/.cephforge.yaml`, in the file of `--config` / `CEPHFORGE_CONFIG`
+or in the `--credentials` file, which is deep-merged over the others and wins
+(see the [provision guide](../provision/README.md#up)). Copy the
+[example file](cred-example.yaml), fill in the secrets and keep your copy
+outside the repository.
 
 ```yaml
-globals:
-  ibm-credentials:
-    access-key: "<ibm-cloud-api-key>"
-    service-url: "https://<region>.iaas.cloud.ibm.com/v1"
+provider:
+  ibmc:
+    api_key: "<ibm-cloud-api-key>"
+    service_url: "https://<region>.iaas.cloud.ibm.com/v1"
     resource_group_id: "<resource-group-id>"
     dns_svc_id: "<dns-services-guid>"
     zone_name: "<dns-zone>"
@@ -41,10 +45,10 @@ globals:
 
 | Key | Required | Description |
 | --- | --- | --- |
-| `access-key` | Yes | IBM Cloud API key |
+| `api_key` | Yes | IBM Cloud API key |
 | `resource_group_id` | Yes | Id of the resource group of the instances |
 | `dns_svc_id` | Yes | GUID of the DNS Services instance that holds the zone |
-| `service-url` | Yes, unless the platform file has `service_url` | Regional VPC API endpoint (`https://` only) |
+| `service_url` | Yes, unless the platform file has `service_url` | Regional VPC API endpoint (`https://` only) |
 | `zone_name` | Yes, unless the platform file has `dns_zone_name` | DNS zone of the node records |
 | `vpc_name` | Yes, unless the platform file has `vpc_name` | Name of the VPC |
 | `zone_id_model_name` | Yes, unless the platform file has `datacenters` | Zone (datacenter) of the instances, e.g. `us-south-1` |
@@ -153,7 +157,7 @@ deleted. Instances that were created successfully are never deleted either.
 ### 1. API key and resource group
 
 ```bash
-ibmcloud iam api-key-create cephforge        # access-key
+ibmcloud iam api-key-create cephforge        # api_key
 ibmcloud resource groups                       # resource_group_id
 ```
 

@@ -42,6 +42,24 @@ def test_overrides_are_applied():
     assert config.releases_for("ibm") == KNOWN_RELEASES["ibm"]
 
 
+def test_direct_token_is_applied():
+    config = parse_config(
+        {
+            "manifest": {
+                "token": "direct-secret-token",
+            }
+        }
+    )
+    assert config.token == "direct-secret-token"
+
+
+def test_empty_direct_token_is_rejected():
+    with pytest.raises(ValidationError):
+        parse_config({"manifest": {"token": "   "}})
+    with pytest.raises(ValidationError):
+        parse_config({"manifest": {"token": 123}})
+
+
 def test_token_is_not_in_repr():
     assert TOKEN not in repr(ManifestConfig(token=TOKEN))
 
@@ -109,3 +127,39 @@ def test_load_config_uses_the_default_file_when_present(tmp_path):
 def test_load_config_without_any_file_uses_defaults(tmp_path):
     config = load_config(default_file=tmp_path / "absent.yaml")
     assert config == ManifestConfig()
+
+
+def test_load_config_uses_the_environment_variable_file(tmp_path):
+    path = tmp_path / "env.yaml"
+    path.write_text("manifest:\n  ref: from-env\n", encoding="utf-8")
+    default = tmp_path / ".cephforge.yaml"
+    default.write_text("manifest:\n  ref: from-home\n", encoding="utf-8")
+    config = load_config(environ={"CEPHFORGE_CONFIG": str(path)}, default_file=default)
+    assert config.ref == "from-env"
+
+
+def test_load_config_given_file_wins_over_the_environment_variable(tmp_path):
+    given = tmp_path / "given.yaml"
+    given.write_text("manifest:\n  ref: from-cli\n", encoding="utf-8")
+    env_file = tmp_path / "env.yaml"
+    env_file.write_text("manifest:\n  ref: from-env\n", encoding="utf-8")
+    config = load_config(given, environ={"CEPHFORGE_CONFIG": str(env_file)})
+    assert config.ref == "from-cli"
+
+
+def test_load_config_requires_the_environment_variable_file(tmp_path):
+    environ = {"CEPHFORGE_CONFIG": str(tmp_path / "missing.yaml")}
+    with pytest.raises(ValidationError, match="CEPHFORGE_CONFIG"):
+        load_config(environ=environ, default_file=tmp_path / "absent.yaml")
+
+
+def test_load_config_ignores_provider_sections_of_the_unified_schema(tmp_path):
+    path = tmp_path / "unified.yaml"
+    path.write_text(
+        "provider:\n  ibmc:\n    api_key: placeholder\n"
+        "subscription-manager:\n  cdn:\n    username: u\n"
+        "manifest:\n  token: direct-token\n",
+        encoding="utf-8",
+    )
+    config = load_config(path)
+    assert config.token == "direct-token"

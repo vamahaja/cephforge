@@ -102,7 +102,7 @@ class TestValidateCredentials:
 
     def test_missing_key(self, api, sleeps, conf_dir):
         cred = make_cloud_cred()
-        del cred["globals"]["ibm-credentials"]["dns_svc_id"]
+        del cred["provider"]["ibmc"]["dns_svc_id"]
         provider = make_provider(api, sleeps, conf_dir, cred=cred)
         with pytest.raises(ValidationError, match="dns_svc_id"):
             provider.validate_credentials()
@@ -113,7 +113,7 @@ class TestValidateCredentials:
             provider.validate_credentials()
 
     def test_error_does_not_show_key(self, api, sleeps, conf_dir):
-        cred = make_cloud_cred(**{"service-url": "http://insecure.example.invalid"})
+        cred = make_cloud_cred(service_url="http://insecure.example.invalid")
         provider = make_provider(api, sleeps, conf_dir, cred=cred)
         # The platform URL wins over the credentials; drop it to test the cred.
         (conf_dir / "vpc-a.yaml").write_text(

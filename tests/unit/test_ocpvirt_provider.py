@@ -31,8 +31,8 @@ NS_FILE = {
     "datasources": {"rhel9": "datasource://os-images/rhel9"},
 }
 CLOUD_CRED = {
-    "globals": {
-        "ocpvirt-credentials": {
+    "provider": {
+        "ocpvirt": {
             "token": PLACEHOLDER_BEARER,
             "private_key_path": "/keys/id_test",
         }
@@ -123,7 +123,7 @@ class TestValidateCredentials:
             prov.validate_credentials()
 
     def test_missing_token(self, conf_dir):
-        cred = {"globals": {"ocpvirt-credentials": {"private_key_path": "/k"}}}
+        cred = {"provider": {"ocpvirt": {"private_key_path": "/k"}}}
         prov = OcpVirtProvider(cred, dict(CUSTOM), conf_dir=conf_dir)
         with pytest.raises(ValidationError, match="token"):
             prov.validate_credentials()
@@ -150,7 +150,7 @@ class TestValidateCredentials:
             prov.validate_credentials()
 
     def test_error_hides_token(self, conf_dir):
-        cred = {"globals": {"ocpvirt-credentials": {"token": "bad token!"}}}
+        cred = {"provider": {"ocpvirt": {"token": "bad token!"}}}
         prov = OcpVirtProvider(cred, dict(CUSTOM), conf_dir=conf_dir)
         with pytest.raises(ValidationError) as info:
             prov.validate_credentials()

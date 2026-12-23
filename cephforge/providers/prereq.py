@@ -111,20 +111,14 @@ def resolve_os_key(os_conf: Mapping[str, Any]) -> Tuple[str, str, str]:
     return os_id, version_id, f"{os_id}-{major}"
 
 
-def _cred_root(credentials: Mapping[str, Any]) -> Mapping[str, Any]:
-    """Return ``credentials['globals']`` when present, else ``credentials``."""
-    globals_section = credentials.get("globals")
-    if isinstance(globals_section, Mapping):
-        return globals_section
-    return credentials
-
-
 def get_subscription_creds(
     credentials: Mapping[str, Any], server: str
 ) -> Optional[Mapping[str, Any]]:
     """Return ``cdn`` or ``stage`` subscription-manager credentials if present."""
-    root = _cred_root(credentials)
-    entry = root.get(f"{server}_credentials")
+    sub_mgr = credentials.get("subscription-manager")
+    if not isinstance(sub_mgr, Mapping):
+        return None
+    entry = sub_mgr.get(server)
     if isinstance(entry, Mapping) and entry.get("username") and entry.get("password"):
         return entry
     return None
@@ -132,8 +126,7 @@ def get_subscription_creds(
 
 def get_local_repos(credentials: Mapping[str, Any], os_key: str) -> Tuple[str, ...]:
     """Return local mirror repo URLs configured for ``os_key``."""
-    root = _cred_root(credentials)
-    repo_section = root.get("repo")
+    repo_section = credentials.get("repositories")
     if not isinstance(repo_section, Mapping):
         return ()
     local_section = repo_section.get("local")
@@ -167,8 +160,8 @@ def resolve_repos(
     """Return ``(cdn_repos, stage_repos, local_repos)`` for a run.
 
     Values are read from ``os_conf["repos"]`` (``cdn``, ``stage``, ``local``).
-    When ``repos.local`` is unset, falls back to ``repo.local.<os_key>`` in
-    ``credentials``. ``--custom-config`` keys ``repos_cdn``, ``repos_stage``
+    When ``repos.local`` is unset, falls back to ``repositories.local.<os_key>``
+    in ``credentials``. ``--custom-config`` keys ``repos_cdn``, ``repos_stage``
     and ``repos_local`` (comma-separated) override the corresponding list.
     """
     repos_section = os_conf.get("repos")
@@ -334,7 +327,7 @@ def configure_os_repos(
         if not plan.local_repos:
             raise ValidationError(
                 f"--repo-mode local requires local repositories for {plan.os_key} "
-                "in --credentials."
+                "under repositories.local in configuration/credentials."
             )
         _add_local_repos(node, plan.local_repos)
         return
@@ -343,7 +336,8 @@ def configure_os_repos(
         creds = get_subscription_creds(credentials, mode)
         if not creds:
             raise ValidationError(
-                f"--repo-mode {mode} requires {mode}_credentials in --credentials."
+                f"--repo-mode {mode} requires subscription-manager.{mode} credentials "
+                "in configuration/credentials."
             )
         if not _register_subscription(node, creds):
             raise NodeError(f"Failed to register {node.id} with {mode} subscription.")

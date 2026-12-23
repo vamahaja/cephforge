@@ -127,7 +127,6 @@ class TestParser:
             "--output-cluster-conf",
             "--os-conf",
             "--env",
-            "--credentials",
         ],
     )
     def test_required_options(self, tmp_path, files, option, capsys):
@@ -138,6 +137,20 @@ class TestParser:
             cli.build_parser().parse_args(argv)
         assert exit_info.value.code == 2
         assert option in capsys.readouterr().err
+
+    def test_config_and_credentials_are_optional(self, tmp_path, files):
+        argv = _argv(tmp_path, files)
+        index = argv.index("--credentials")
+        del argv[index : index + 2]
+        args = cli.build_parser().parse_args(argv)
+        assert args.config is None
+        assert args.credentials is None
+
+    def test_accepts_config(self, tmp_path, files):
+        args = cli.build_parser().parse_args(
+            _argv(tmp_path, files, "--config", str(files["cred"]))
+        )
+        assert args.config == str(files["cred"])
 
     @pytest.mark.parametrize("provider", ["aws", "unknown"])
     def test_unsupported_clouds_rejected(self, tmp_path, files, provider):
@@ -179,8 +192,21 @@ class TestValidateInputs:
         assert inputs.env == "my-vms"
         assert inputs.topology == files["conf"]
         assert inputs.os_conf == files["os_conf"]
+        assert inputs.config is None
         assert inputs.credentials == files["cred"]
         assert inputs.custom_config == {"ocpvirt_namespace": "ns-one"}
+
+    def test_config_and_credentials_may_both_be_omitted(self, tmp_path, files):
+        argv = _argv(tmp_path, files)
+        index = argv.index("--credentials")
+        del argv[index : index + 2]
+        inputs = up.validate_inputs(cli.build_parser().parse_args(argv))
+        assert inputs.config is None
+        assert inputs.credentials is None
+
+    def test_config_is_passed_on(self, tmp_path, files):
+        inputs = self.validate(tmp_path, files, "--config", str(files["cred"]))
+        assert inputs.config == files["cred"]
 
     def test_use_ipv6_default_and_value(self, tmp_path, files):
         assert self.validate(tmp_path, files).use_ipv6 is False
@@ -236,6 +262,7 @@ class TestValidateInputs:
             ("conf", "--topology"),
             ("os_conf", "--os-conf"),
             ("cred", "--credentials"),
+            ("cred", "--config"),
         ],
     )
     def test_output_cluster_conf_same_as_an_input(
@@ -244,6 +271,8 @@ class TestValidateInputs:
         argv = _replace(
             _argv(tmp_path, files), "--output-cluster-conf", str(files[target])
         )
+        if option == "--config":
+            argv = ["--config" if a == "--credentials" else a for a in argv]
         with pytest.raises(ValidationError, match=f"same file as {option}"):
             up.validate_inputs(cli.build_parser().parse_args(argv))
 
@@ -274,6 +303,11 @@ class TestValidateInputs:
     def test_missing_input_file(self, tmp_path, files, option):
         argv = _replace(_argv(tmp_path, files), option, str(tmp_path / "none.yaml"))
         with pytest.raises(ValidationError, match=option):
+            up.validate_inputs(cli.build_parser().parse_args(argv))
+
+    def test_missing_config_file(self, tmp_path, files):
+        argv = _argv(tmp_path, files, "--config", str(tmp_path / "none.yaml"))
+        with pytest.raises(ValidationError, match="--config"):
             up.validate_inputs(cli.build_parser().parse_args(argv))
 
     @pytest.mark.parametrize("name", ["", ".", "_x", "a b", "a/b", "x" * 64])

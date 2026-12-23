@@ -2,13 +2,14 @@
 
 Three inputs describe an OCP Virtualization run:
 
-* the credential file (``--credentials``): ``globals.ocpvirt-credentials`` with
-  the API ``token`` and optional CA / SSH key settings (auth only);
+* the configuration or credentials (``--config`` / ``--credentials``):
+  ``provider.ocpvirt`` with the API ``token`` and optional CA / SSH key settings
+  (auth only);
 * the namespace config ``conf/providers/ocpvirt/<ocpvirt_namespace>.yaml`` with the API
   server, namespace, storage class, network and datasource short names;
 * ``--custom-config`` keys (profile, cpu, memory, batch sizes, secure boot).
 
-:class:`OcpVirtConfig` merges the first two (the credential file wins on
+:class:`OcpVirtConfig` merges the first two (the credentials/config wins on
 conflicting keys) and validates the result.
 :class:`OcpVirtCustomConfig` normalises the custom-config keys.
 
@@ -40,8 +41,6 @@ DEFAULT_SECURE_BOOT = True
 DEFAULT_PVC_BATCH_SIZE = 3
 DEFAULT_VM_BATCH_SIZE = 1
 DEFAULT_ACCESS_MODES = ("ReadWriteOnce",)
-
-CREDENTIALS_SECTION = "ocpvirt-credentials"
 
 _NAMESPACE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")
 _DNS_LABEL_RE = re.compile(r"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")
@@ -386,7 +385,7 @@ class OcpVirtConfig:
         token = str(merged.get("token") or "")
         if not _TOKEN_RE.match(token):
             raise ValidationError(
-                "token in ocpvirt-credentials is missing or has an invalid format."
+                "token in provider.ocpvirt is missing or has an invalid format."
             )
 
         datasources = merged.get("datasources") or {}
@@ -434,11 +433,11 @@ class OcpVirtConfig:
         namespace_name: Optional[str],
         conf_dir: Optional[Path] = None,
     ) -> "OcpVirtConfig":
-        """Merge ``globals.ocpvirt-credentials`` with the namespace config file.
+        """Merge ``provider.ocpvirt`` with the namespace config file.
 
         The namespace config ``<conf_dir>/<namespace_name>.yaml`` provides the
         server, namespace, storage and network settings; keys of the
-        credential section override same-named keys of the namespace config.
+        provider section override same-named keys of the namespace config.
 
         Raises:
             ValidationError: If a section/file is missing or invalid.
@@ -451,20 +450,21 @@ class OcpVirtConfig:
 
     @staticmethod
     def _auth_section(cloud_cred: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
-        """Return ``globals.ocpvirt-credentials`` after structural checks."""
+        """Return ``provider.ocpvirt`` after structural checks."""
         if not cloud_cred:
-            raise ValidationError("A credentials file is required for ocpvirt.")
-        glbs = cloud_cred.get("globals")
-        if not glbs or not isinstance(glbs, dict):
-            raise ValidationError("Missing 'globals' section in the credentials file.")
-        section = glbs.get(CREDENTIALS_SECTION)
+            raise ValidationError(
+                "A configuration or credentials source is required for ocpvirt."
+            )
+        prov = cloud_cred.get("provider")
+        if not prov or not isinstance(prov, dict):
+            raise ValidationError("Missing 'provider' section in configuration.")
+        section = prov.get("ocpvirt")
         if not section or not isinstance(section, dict):
             raise ValidationError(
-                f"Missing '{CREDENTIALS_SECTION}' section in globals of the "
-                "credentials file."
+                "Missing 'provider.ocpvirt' section in configuration."
             )
         if not section.get("token"):
-            raise ValidationError(f"Missing 'token' in {CREDENTIALS_SECTION}.")
+            raise ValidationError("Missing 'token' in provider.ocpvirt.")
         return dict(section)
 
     @staticmethod
