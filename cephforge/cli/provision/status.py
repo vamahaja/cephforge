@@ -34,6 +34,7 @@ from cephforge.core.config import (
     parse_custom_config,
     prepare_topology_run,
     provider_conf_dir,
+    resolve_config_path,
     resolve_use_ipv6,
 )
 from cephforge.core.exceptions import ValidationError
@@ -145,7 +146,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
     provider = validate_provider(args.provider)
 
     topology = _require_file(args.topology, "--topology")
-    config = require_optional_file(args.config, "--config")
+    config = resolve_config_path(args.config)
     credentials = require_optional_file(args.credentials, "--credentials")
 
     output_cluster_conf = expand_path(args.output_cluster_conf).absolute()

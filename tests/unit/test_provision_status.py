@@ -335,6 +335,13 @@ class TestCommand:
         inputs = _validate(tmp_path, files, "--config", str(files["cred"]))
         assert inputs.config == files["cred"]
 
+    def test_config_resolved_from_env(self, tmp_path, files, monkeypatch):
+        env_cfg = tmp_path / "env-config.yaml"
+        env_cfg.write_text("{}")
+        monkeypatch.setenv("CEPHFORGE_CONFIG", str(env_cfg))
+        inputs = _validate(tmp_path, files)
+        assert inputs.config == env_cfg
+
     def test_config_and_credentials_may_both_be_omitted(self, tmp_path, files):
         argv = _argv(tmp_path, files)
         index = argv.index("--credentials")

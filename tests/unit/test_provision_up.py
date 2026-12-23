@@ -208,6 +208,21 @@ class TestValidateInputs:
         inputs = self.validate(tmp_path, files, "--config", str(files["cred"]))
         assert inputs.config == files["cred"]
 
+    def test_config_resolved_from_env_or_home(self, tmp_path, files, monkeypatch):
+        env_cfg = tmp_path / "env-config.yaml"
+        env_cfg.write_text("{}")
+        monkeypatch.setenv("CEPHFORGE_CONFIG", str(env_cfg))
+        inputs = self.validate(tmp_path, files)
+        assert inputs.config == env_cfg
+
+    def test_output_cluster_conf_same_as_env_config(self, tmp_path, files, monkeypatch):
+        env_cfg = tmp_path / "env-config.yaml"
+        env_cfg.write_text("{}")
+        monkeypatch.setenv("CEPHFORGE_CONFIG", str(env_cfg))
+        argv = _replace(_argv(tmp_path, files), "--output-cluster-conf", str(env_cfg))
+        with pytest.raises(ValidationError, match="same file as --config"):
+            up.validate_inputs(cli.build_parser().parse_args(argv))
+
     def test_use_ipv6_default_and_value(self, tmp_path, files):
         assert self.validate(tmp_path, files).use_ipv6 is False
         assert self.validate(tmp_path, files, "-c", "use_ipv6=yes").use_ipv6 is True

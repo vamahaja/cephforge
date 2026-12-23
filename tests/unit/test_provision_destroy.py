@@ -136,6 +136,14 @@ class TestValidation:
         assert inputs.config == files["cred"]
         assert inputs.credentials == files["cred"]
 
+    def test_config_resolved_from_env(self, tmp_path, files, monkeypatch):
+        env_cfg = tmp_path / "env-config.yaml"
+        env_cfg.write_text("{}")
+        monkeypatch.setenv("CEPHFORGE_CONFIG", str(env_cfg))
+        args = cli.build_parser().parse_args(_argv(tmp_path, files))
+        inputs = destroy.validate_inputs(args)
+        assert inputs.config == env_cfg
+
     def test_missing_config_file(self, tmp_path, files):
         args = cli.build_parser().parse_args(
             _argv(tmp_path, files, "--config", str(tmp_path / "none.yaml"))

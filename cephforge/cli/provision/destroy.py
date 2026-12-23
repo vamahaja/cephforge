@@ -25,6 +25,7 @@ from cephforge.core.config import (
     parse_custom_config,
     prepare_topology_run,
     provider_conf_dir,
+    resolve_config_path,
 )
 from cephforge.core.logger import LOG_LEVELS
 from cephforge.providers.destroyer import ClusterDestroyer
@@ -103,7 +104,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
     """Validate parsed arguments before any resource is touched."""
     provider = validate_provider(args.provider)
     topology = _require_file(args.topology, "--topology")
-    config = require_optional_file(args.config, "--config")
+    config = resolve_config_path(args.config)
     credentials = require_optional_file(args.credentials, "--credentials")
     env = validate_env(args.env)
 
