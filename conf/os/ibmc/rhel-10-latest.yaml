@@ -1,6 +1,13 @@
 ---
 version_id: 10.3
 id: rhel
+repos:
+  cdn:
+    - rhel-10-for-x86_64-appstream-rpms
+    - rhel-10-for-x86_64-baseos-rpms
+  stage:
+    - rhel-10-for-x86_64-appstream-rpms
+    - rhel-10-for-x86_64-baseos-rpms
 instance:
   create:
     image-name: rhel-103-server-amd64-kvm

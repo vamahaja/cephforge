@@ -65,6 +65,70 @@ deployed on the nodes, as OSDs claim the disks later. OneCloud nodes are
 logged in once with the bootstrap key through the system `ssh` client, which
 authorizes the regular key (see the [OneCloud guide](../onecloud/README.md)).
 
+### Prerequisites
+
+After SSH connects, `provision up` runs OS/host prerequisite setup on
+RHEL 9 / 10, CentOS Stream 9 and Rocky 10 nodes: waits for the first boot to
+finish, raises SSHd `MaxSessions` to `150`, configures OS repositories,
+upgrades OS packages, installs all required non-Ceph-repo RPMs (plus
+client-only packages `attr`, `gcc` and `crefi` on `client` nodes), ensures the
+`netem` qdisc is loaded, and configures `chronyd`, `iptables`, optional FIPS /
+`firewalld` and coredump collection. The OS key (for example `rhel-9` or
+`rhel-10`) is derived from `--os-conf` (`id` and `version_id`, both required). Ceph repository and container image
+configuration happen in a later stage.
+
+The first boot is complete once the cloud-init of the OS configuration (or
+the OneCloud bootstrap) created `/ceph-qa-ready`. Images that never create
+that marker do not hold the run up: the wait ends as soon as cloud-init is
+no longer running and a warning is logged.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--repo-mode` | `auto` | OS repo/subscription mode: `auto`, `cdn`, `stage` or `local`. |
+| `--os-upgrade` | `true` | Run `dnf -y upgrade` (`yes\|no\|0\|1\|true\|false`). |
+| `--enable-fips` | `false` | Enable FIPS mode, reboot and verify (`yes\|no\|0\|1\|true\|false`). |
+| `--enable-firewall` | `false` | Start `firewalld` and verify active (`yes\|no\|0\|1\|true\|false`). |
+
+Optional subscription-manager (`cdn_credentials`, `stage_credentials`) and
+local mirror (`repo.local.<os>`) entries are read from the `--credentials`
+file alongside provider credentials. Subscription and local repository lists
+are configured under `repos` (`cdn`, `stage`, `local`) in `--os-conf` and can
+be overridden with `-c repos_cdn=<r1,r2>`, `-c repos_stage=<r1,r2>` or
+`-c repos_local=<u1,u2>`. In `auto` mode a RHEL node is registered with the
+subscription credentials when they are configured; every OS falls back to the
+local mirrors of its OS key. With `cdn` or `stage` the subscription release is
+only pinned when `version_id` names an exact minor version (`9.8`), not for a
+major version alone (`9`).
+
+#### Optional prerequisite credentials example
+
+```yaml
+globals:
+  # Provider credentials (see the provider guides above)
+
+  # Optional: subscription-manager credentials (--repo-mode cdn or auto)
+  cdn_credentials:
+    username: "example-rhsm-user"
+    password: "example-password-replace-me"
+    # serverurl: "https://subscription.example.invalid/subscription"
+    # baseurl: "https://cdn.example.invalid"
+
+  # Optional: fallback subscription-manager credentials (--repo-mode stage or auto)
+  stage_credentials:
+    username: "example-stage-user"
+    password: "example-password-replace-me"
+    # serverurl: "https://subscription.stage.example.invalid/subscription"
+    # baseurl: "https://cdn.stage.example.invalid"
+
+  # Optional: local mirror repos (--repo-mode local or auto fallback)
+  repo:
+    local:
+      rhel-9:
+        - "https://mirror.example.invalid/rhel-9/baseos.repo"
+      rhel-10:
+        - "https://mirror.example.invalid/rhel-10/baseos.repo"
+```
+
 Systems that were created are NOT deleted when a run fails or is interrupted;
 the summary and the log file list them so they can be removed manually or via
 `cephforge provision destroy`.

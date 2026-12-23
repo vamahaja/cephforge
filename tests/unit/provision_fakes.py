@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 from cephforge.core.exceptions import NodeError, SSHError
 from cephforge.core.models import ClusterNode, RolesContainer
 from cephforge.providers.base import CloudProvider, DestroyResult, SSHSettings
+from cephforge.providers.prereq import BOOT_ID_FILE
 
 KEY_PATH = "/keys/id_test"
 
@@ -151,6 +152,7 @@ class FakeSSH:
         self.connected: List[str] = []
         self.closed: List[str] = []
         self.commands: List[str] = []
+        self.boots: Dict[str, int] = {}
 
     def install(self, monkeypatch):
         fake = self
@@ -162,6 +164,12 @@ class FakeSSH:
 
         def exec_command(node, cmd, timeout=600, check_ec=True, as_root=False):
             fake.commands.append(cmd)
+            if BOOT_ID_FILE in cmd:
+                # A new boot id on every read, so a reboot is always detected.
+                fake.boots[node.id] = fake.boots.get(node.id, 0) + 1
+                return f"boot-{node.id}-{fake.boots[node.id]}\n", "", 0
+            if "tc qdisc show" in cmd:
+                return "qdisc netem 8001: root\n", "", 0
             return fake.hostnames.get(node.id, f"{node.id}.example.com") + "\n", "", 0
 
         def get_data_disks(node):
