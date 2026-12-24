@@ -26,6 +26,7 @@ from cephforge.core.logger import get_logger
 from cephforge.core.models import RolesContainer
 from cephforge.providers.base import CloudProvider, DestroyResult, SSHSettings
 from cephforge.providers.common import (
+    cluster_nodes,
     parse_node_name,
     pick_run_nodes,
     retry,
@@ -371,9 +372,10 @@ class IbmcProvider(CloudProvider):
                 runs.setdefault(parsed[0], {})[parsed[1]] = inst
         found_run, found = pick_run_nodes(runs, keys, run_id)
 
+        cluster_node_map = cluster_nodes(ceph_cluster)
         nodes: Dict[str, IbmcNode] = {}
         for key in keys:
-            node_dict = ceph_cluster.get(key) or {}
+            node_dict = cluster_node_map.get(key) or {}
             node = IbmcNode(
                 config,
                 api,

@@ -28,7 +28,10 @@ LAYOUT = {
     ]
 }
 CLUSTER_CONF = {
-    "globals": [{"ceph-cluster": {"name": "ceph", "node1": {"role": ["mon"]}}}]
+    "apiVersion": "cephforge.io/v1alpha1",
+    "kind": "Topology",
+    "metadata": {"name": "test"},
+    "spec": {"ceph-cluster": [{"name": "ceph", "nodes": {"node1": {"role": ["mon"]}}}]},
 }
 
 
@@ -79,10 +82,10 @@ class TestClusterStatus:
         s = make_status(tmp_path)
         assert s.run() == 0
         conf = yaml.safe_load(s.inputs.output_cluster_conf.read_text())
-        cluster = conf["globals"][0]["ceph-cluster"]
-        nodes = {n["id"]: n for n in cluster["nodes"]}
+        cluster = conf["spec"]["ceph-cluster"][0]
+        nodes = cluster["nodes"]
         assert cluster["name"] == "ceph"
-        assert nodes["node1"]["root_private_key"] == KEY_PATH
+        assert nodes["node1"]["root-private-key"] == KEY_PATH
         assert "volumes" not in nodes["node1"]
         assert nodes["node2"]["volumes"] == ["/dev/vdb", "/dev/vdc"]
         assert nodes["node1"]["hostname"] == "node1.example.com"
@@ -128,7 +131,7 @@ class TestClusterStatus:
         s = make_status(tmp_path, ssh_private_key=tmp_path / "mykey")
         assert s.run() == 0
         conf = yaml.safe_load(s.inputs.output_cluster_conf.read_text())
-        key = conf["globals"][0]["ceph-cluster"]["nodes"][0]["root_private_key"]
+        key = conf["spec"]["ceph-cluster"][0]["nodes"]["node1"]["root-private-key"]
         assert key == str(tmp_path / "mykey")
 
     def test_use_ipv6_reaches_the_nodes(self, tmp_path):
@@ -152,15 +155,20 @@ class TestClusterStatus:
     def test_two_clusters(self, tmp_path):
         reset_provider(layout={"a": LAYOUT["ceph"], "b": LAYOUT["ceph"]})
         conf = {
-            "globals": [
-                {"ceph-cluster": {"name": "a", "node1": {"role": ["mon"]}}},
-                {"ceph-cluster": {"name": "b", "node1": {"role": ["mon"]}}},
-            ]
+            "apiVersion": "cephforge.io/v1alpha1",
+            "kind": "Topology",
+            "metadata": {"name": "multi"},
+            "spec": {
+                "ceph-cluster": [
+                    {"name": "a", "nodes": {"node1": {"role": ["mon"]}}},
+                    {"name": "b", "nodes": {"node1": {"role": ["mon"]}}},
+                ]
+            },
         }
         s = make_status(tmp_path, conf=conf)
         assert s.run() == 0
         written = yaml.safe_load(s.inputs.output_cluster_conf.read_text())
-        assert [g["ceph-cluster"]["name"] for g in written["globals"]] == ["a", "b"]
+        assert [c["name"] for c in written["spec"]["ceph-cluster"]] == ["a", "b"]
         # the second cluster is looked up in the run of the first one
         assert [c["run_id"] for c in FakeProvider.instances[0].calls] == [
             None,
@@ -169,10 +177,15 @@ class TestClusterStatus:
 
     def test_duplicate_cluster_names(self, tmp_path, capsys):
         conf = {
-            "globals": [
-                {"ceph-cluster": {"name": "a"}},
-                {"ceph-cluster": {"name": "a"}},
-            ]
+            "apiVersion": "cephforge.io/v1alpha1",
+            "kind": "Topology",
+            "metadata": {"name": "dup"},
+            "spec": {
+                "ceph-cluster": [
+                    {"name": "a", "nodes": {"node1": {"role": ["mon"]}}},
+                    {"name": "a", "nodes": {"node1": {"role": ["mon"]}}},
+                ]
+            },
         }
         s = make_status(tmp_path, conf=conf)
         assert s.run() == 1

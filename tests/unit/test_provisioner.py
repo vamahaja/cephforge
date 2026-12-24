@@ -67,9 +67,14 @@ def make_inputs(tmp_path, **kw):
 
 def make_conf(*names):
     return {
-        "globals": [
-            {"ceph-cluster": {"name": n, "node1": {"role": ["mon"]}}} for n in names
-        ]
+        "apiVersion": "cephforge.io/v1alpha1",
+        "kind": "Topology",
+        "metadata": {"name": "test"},
+        "spec": {
+            "ceph-cluster": [
+                {"name": n, "nodes": {"node1": {"role": ["mon"]}}} for n in names
+            ]
+        },
     }
 
 
@@ -121,7 +126,7 @@ class TestHappyPath:
 
     def test_cluster_vm_conf_override_is_passed_through_unchanged(self, tmp_path):
         conf = make_conf("ceph")
-        conf["globals"][0]["ceph-cluster"]["vm-conf"] = str(tmp_path / "other")
+        conf["spec"]["ceph-cluster"][0]["vm-conf"] = str(tmp_path / "other")
         assert make_provisioner(tmp_path, conf=conf).run() == 0
         call = FakeProvider.instances[0].calls[0]
         assert call["cluster_conf"]["vm-conf"] == str(tmp_path / "other")
@@ -131,12 +136,12 @@ class TestHappyPath:
         assert p.run() == 0
         store = p.inputs.output_cluster_conf
         conf = yaml.safe_load(store.read_text())
-        cluster = conf["globals"][0]["ceph-cluster"]
+        cluster = conf["spec"]["ceph-cluster"][0]
         assert cluster["name"] == "ceph"
         assert cluster["networks"] == {"public": ["10.1.0.0/24"]}
-        nodes = {n["id"]: n for n in cluster["nodes"]}
+        nodes = cluster["nodes"]
         assert nodes["node1"]["role"] == ["mon", "mgr"]
-        assert nodes["node1"]["root_private_key"] == KEY_PATH
+        assert nodes["node1"]["root-private-key"] == KEY_PATH
         assert "volumes" not in nodes["node1"]
         assert nodes["node2"]["volumes"] == ["/dev/vdb", "/dev/vdc"]
         # the hostname reported by the node wins over the provider's
@@ -166,7 +171,7 @@ class TestHappyPath:
         assert node.private_key_path == str(tmp_path / "mykey")
         assert node.strict_host_key_checking is True
         conf = yaml.safe_load(p.inputs.output_cluster_conf.read_text())
-        key = conf["globals"][0]["ceph-cluster"]["nodes"][0]["root_private_key"]
+        key = conf["spec"]["ceph-cluster"][0]["nodes"]["node1"]["root-private-key"]
         assert key == str(tmp_path / "mykey")
 
     def test_use_ipv6_reaches_the_nodes(self, tmp_path):
@@ -320,7 +325,12 @@ class TestMultiCluster:
         assert FakeProvider.instances == []
 
     def test_default_cluster_name(self, tmp_path):
-        conf = {"globals": [{"ceph-cluster": {"node1": {"role": ["mon"]}}}]}
+        conf = {
+            "apiVersion": "cephforge.io/v1alpha1",
+            "kind": "Topology",
+            "metadata": {"name": "default"},
+            "spec": {"ceph-cluster": [{"nodes": {"node1": {"role": ["mon"]}}}]},
+        }
         reset_provider(layout={"ceph": LAYOUT["ceph"]})
         assert make_provisioner(tmp_path, conf=conf).run() == 0
         assert FakeProvider.instances[0].calls[0]["cluster"] == "ceph"
@@ -405,7 +415,7 @@ class TestFailures:
         reset_provider(layout=LAYOUT, ssh=SSHSettings(username="cephuser"))
         assert make_provisioner(tmp_path).run() == 1
         err = capsys.readouterr().err
-        assert "root_private_key" in err and "--ssh-private-key" in err
+        assert "root-private-key" in err and "--ssh-private-key" in err
         assert "Created systems:" in err
 
     def test_existing_output_cluster_conf_survives_failure(self, tmp_path, fake_ssh):

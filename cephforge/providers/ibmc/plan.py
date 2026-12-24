@@ -22,7 +22,7 @@ from typing import Any, List, Mapping, Optional
 from cephforge.core.exceptions import ValidationError
 from cephforge.core.logger import get_logger
 from cephforge.core.models import RolesContainer
-from cephforge.providers.common import generate_node_name
+from cephforge.providers.common import cluster_nodes, generate_node_name
 from cephforge.providers.ibmc.config import IbmcConfig, validate_name
 
 logger = get_logger("providers.ibmc.plan")
@@ -81,9 +81,8 @@ def cluster_section(cluster_conf: Mapping[str, Any]) -> Mapping[str, Any]:
 
 def node_keys(ceph_cluster: Mapping[str, Any]) -> List[str]:
     """Return every ``nodeN`` key in numeric order (not capped at node99)."""
-    keys = [
-        key for key in ceph_cluster if isinstance(key, str) and _NODE_KEY_RE.match(key)
-    ]
+    nodes = cluster_nodes(ceph_cluster)
+    keys = [key for key in nodes if isinstance(key, str) and _NODE_KEY_RE.match(key)]
     return sorted(keys, key=lambda key: int(key[4:]))
 
 
@@ -184,13 +183,14 @@ def build_specs(
         ValidationError: If the cluster conf has no nodes or a node entry is
             invalid (unknown location, no subnet, bad volume settings).
     """
+    nodes = cluster_nodes(ceph_cluster)
     keys = node_keys(ceph_cluster)
     if not keys:
         raise ValidationError("The ceph-cluster section defines no nodes.")
 
     specs: List[NodeSpec] = []
     for position, node_key in enumerate(keys):
-        node_dict = ceph_cluster.get(node_key)
+        node_dict = nodes.get(node_key)
         if not isinstance(node_dict, Mapping):
             raise ValidationError(f"{node_key} must be a mapping.")
 

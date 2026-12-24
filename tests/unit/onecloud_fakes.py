@@ -67,13 +67,15 @@ def make_cluster(volumes: int = 2, size: int = 20) -> Dict[str, Any]:
     """Return a ``ceph-cluster`` mapping of three nodes."""
     return {
         "name": "ceph",
-        "node1": {"role": ["installer", "mon"], "id": "node1"},
-        "node2": {
-            "role": ["osd"],
-            "no-of-volumes": volumes,
-            "disk-size": size,
+        "nodes": {
+            "node1": {"role": ["installer", "mon"], "id": "node1"},
+            "node2": {
+                "role": ["osd"],
+                "no-of-volumes": volumes,
+                "disk-size": size,
+            },
+            "node3": {"role": ["client"]},
         },
-        "node3": {"role": ["client"]},
     }
 
 

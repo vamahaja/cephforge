@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Mapping, Optional
 
 from cephforge.core.exceptions import NodeError, ProviderError, ValidationError
 from cephforge.core.logger import get_logger
+from cephforge.providers.common import cluster_nodes
 from cephforge.providers.ocpvirt.api import KubeApi
 from cephforge.providers.ocpvirt.config import (
     OcpVirtConfig,
@@ -158,9 +159,10 @@ def apply_vm_profile(
 
 def node_entries(ceph_cluster: Mapping[str, Any]) -> List[Dict[str, Any]]:
     """Return the ``nodeN`` mappings (``node1``..``nodeN``, consecutive)."""
+    node_map = cluster_nodes(ceph_cluster)
     nodes: List[Dict[str, Any]] = []
     for idx in range(1, 100):
-        node = ceph_cluster.get(f"node{idx}")
+        node = node_map.get(f"node{idx}")
         if not node:
             break
         nodes.append(node)

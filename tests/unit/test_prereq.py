@@ -56,8 +56,16 @@ def _base_argv(tmp_path, *extra):
     creds = tmp_path / "creds.yaml"
     if not topo.exists():
         topo.write_text(
-            "globals:\n  - ceph-cluster:\n      name: ceph\n      nodes:\n"
-            "        - id: node1\n          role: [mon]\n",
+            "apiVersion: cephforge.io/v1alpha1\n"
+            "kind: Topology\n"
+            "metadata:\n"
+            "  name: test\n"
+            "spec:\n"
+            "  ceph-cluster:\n"
+            "    - name: ceph\n"
+            "      nodes:\n"
+            "        node1:\n"
+            "          role: [mon]\n",
             encoding="utf-8",
         )
     if not os_conf.exists():

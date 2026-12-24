@@ -57,8 +57,30 @@ CUSTOM_ARGS = {
 }
 
 
-@pytest.mark.parametrize("cloud", ["ibmc", "ocpvirt", "onecloud"])
-@pytest.mark.parametrize("path", CLUSTERS, ids=_id)
+def _declared_providers(path):
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return (doc.get("metadata") or {}).get("providers") or [
+        "ibmc",
+        "ocpvirt",
+        "onecloud",
+    ]
+
+
+CLUSTER_PROVIDER_CASES = [
+    (path, cloud) for path in CLUSTERS for cloud in _declared_providers(path)
+]
+
+
+def _case_id(case):
+    path, cloud = case
+    return f"{_id(path)}-{cloud}"
+
+
+@pytest.mark.parametrize(
+    ("path", "cloud"),
+    CLUSTER_PROVIDER_CASES,
+    ids=[_case_id(case) for case in CLUSTER_PROVIDER_CASES],
+)
 def test_cli_accepts_the_cluster(path, cloud, tmp_path, monkeypatch):
     monkeypatch.setattr(up, "Provisioner", _NoopProvisioner)
     custom_arg = CUSTOM_ARGS[cloud]
@@ -85,5 +107,35 @@ def test_cli_accepts_the_cluster(path, cloud, tmp_path, monkeypatch):
     ]
     try:
         assert cli.main(argv) == exit_codes.EXIT_OK
+    finally:
+        logger.close_handlers()
+
+
+def test_cli_rejects_undeclared_provider(tmp_path, monkeypatch):
+    monkeypatch.setattr(up, "Provisioner", _NoopProvisioner)
+    path = ROOT / "onecloud" / "6node-2client-cluster.yaml"
+    argv = [
+        "provision",
+        "up",
+        "--topology",
+        str(path),
+        "--output-cluster-conf",
+        str(tmp_path / "cluster-conf.yaml"),
+        "--provider",
+        "ibmc",
+        "--os-conf",
+        str(OS_CONF_DIR / "ibmc" / OS_CONF_FILES["ibmc"]),
+        "--env",
+        "example",
+        "--credentials",
+        str(REPO_ROOT / "docs" / "ibmc" / "cred-example.yaml"),
+        "-c",
+        CUSTOM_ARGS["ibmc"],
+        "--log-dir",
+        str(tmp_path / "logs"),
+        "--disable-console-log",
+    ]
+    try:
+        assert cli.main(argv) == exit_codes.EXIT_USAGE
     finally:
         logger.close_handlers()

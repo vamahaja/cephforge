@@ -9,14 +9,19 @@ the [minimal 4-node topology](../../topologies/minimal/4node-3mon-2osd-1client.y
 
 | Key | Description |
 | --- | --- |
-| `globals[].ceph-cluster.name` | Cluster name of the topology. One entry per cluster. |
+| `apiVersion` | Schema version (`cephforge.io/v1alpha1`). |
+| `kind` | Template kind (`ClusterConfig`). |
+| `metadata.name` | Run environment name (or run id when unset). |
+| `metadata.run-id` | Run identifier. |
+| `metadata.provider` | Cloud provider (`ibmc`, `ocpvirt`, `onecloud`). |
+| `metadata.env` | Environment name (`--env`). |
+| `spec.ceph-cluster[].name` | Cluster name of the topology. One entry per cluster. |
 | `networks.public` | Subnets of the nodes of the cluster. |
-| `nodes[].id` | Node id of the topology (`node1`, `node2`, ...). |
-| `nodes[].hostname` | Hostname the node reports. |
-| `nodes[].ip` | IP address of the node (IPv4). |
-| `nodes[].role` | Roles of the node in the topology. |
-| `nodes[].root_private_key` | Path of the SSH private key; never its content. |
-| `nodes[].volumes` | Data disks of the node. Only present for nodes with volumes. |
+| `nodes.nodeN.hostname` | Hostname the node reports. |
+| `nodes.nodeN.ip` | IP address of the node (IPv4). |
+| `nodes.nodeN.role` | Roles of the node in the topology. |
+| `nodes.nodeN.root-private-key` | Path of the SSH private key; never its content. |
+| `nodes.nodeN.volumes` | Data disks of the node. Only present for nodes with volumes. |
 
 The file has mode 0600. It is written only when the whole run succeeded and
 never replaces an input file. The first line is a comment with the run id,
@@ -86,14 +91,14 @@ Check the result:
 ```bash
 echo $?                                          # 0 when the run succeeded
 ls -l ~/cephforge/my-run-cluster-conf.yaml     # mode -rw-------
-python3 -c "import yaml, sys; print(yaml.safe_load(open(sys.argv[1]))['globals'][0]['ceph-cluster']['name'])" \
+python3 -c "import yaml, sys; print(yaml.safe_load(open(sys.argv[1]))['spec']['ceph-cluster'][0]['name'])" \
   ~/cephforge/my-run-cluster-conf.yaml
 ```
 
-Log in to a node (the `ip` and `root_private_key` values are in the file):
+Log in to a node (the `ip` and `root-private-key` values are in the file):
 
 ```bash
-ssh -i <root_private_key> root@<ip>
+ssh -i <root-private-key> root@<ip>
 ```
 
 Write the cluster conf again for systems that already exist (for example when

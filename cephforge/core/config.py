@@ -16,14 +16,18 @@ import yaml
 
 from cephforge.core.exceptions import ValidationError
 from cephforge.core.logger import get_logger
+from cephforge.core.templates import SUPPORTED_CLOUDS as SUPPORTED_CLOUDS
+from cephforge.core.templates import (
+    TOPOLOGY_KIND,
+    TopologyValidator,
+    validate_template,
+)
 
 DEFAULT_CONFIG_FILE = "~/.cephforge.yaml"
 ENV_CONFIG_VAR = "CEPHFORGE_CONFIG"
-SUPPORTED_CLOUDS = ("ibmc", "onecloud", "ocpvirt")
 REPO_MODES = ("auto", "cdn", "stage", "local")
 
 _CUSTOM_CONFIG_RE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*)=(.*)$", re.DOTALL)
-_NODE_KEY_RE = re.compile(r"^node\d+$")
 _TRUE_VALUES = ("true", "1", "yes")
 _FALSE_VALUES = ("false", "0", "no")
 
@@ -223,109 +227,28 @@ def resolve_merged_config(
     return merged
 
 
-def _node_entries(ceph_cluster: Mapping[str, Any], cluster_idx: int) -> Dict[str, Any]:
-    """Return ``{node id: node dict}`` for one ``ceph-cluster`` section."""
-    where = f"globals[{cluster_idx}]"
-    nodes = ceph_cluster.get("nodes")
-    if "nodes" in ceph_cluster and not isinstance(nodes, list):
-        raise ValidationError(f"{where}: 'nodes' must be a list.")
-    entries: Dict[str, Any] = {}
-    seen_duplicates: List[str] = []
-
-    def add(node_id: Any, node: Any, source: str) -> None:
-        if not isinstance(node, dict):
-            raise ValidationError(f"{where}: {source} must be a mapping.")
-        key = str(node_id)
-        if key in entries:
-            seen_duplicates.append(key)
-        entries[key] = node
-
-    if nodes:
-        for idx, node in enumerate(nodes):
-            node_id = node.get("id") if isinstance(node, dict) else None
-            add(node_id or f"node{idx + 1}", node, f"nodes[{idx}]")
-    else:
-        node_keys = [
-            key
-            for key in ceph_cluster
-            if isinstance(key, str) and _NODE_KEY_RE.match(key)
-        ]
-        for key in sorted(node_keys):
-            node = ceph_cluster[key]
-            add(
-                (node.get("id") if isinstance(node, dict) else None) or key,
-                node,
-                key,
-            )
-
-    if seen_duplicates:
-        raise ValidationError(
-            f"{where}: nodes do not have unique ids ({', '.join(seen_duplicates)}). "
-            "Set a unique 'id' for each node; ids must not collide with the "
-            "generated node1, node2, ... names."
-        )
-    if not entries:
-        raise ValidationError(f"{where}: the ceph-cluster section defines no nodes.")
-    return entries
-
-
 def validate_conf(conf: Any) -> None:
     """Validate the cluster configuration (``--topology``).
 
-    Rules:
-        * ``globals`` is a non-empty list of mappings, each with a
-          ``ceph-cluster`` mapping.
-        * A cluster defines nodes either as ``nodeN`` keys or as a ``nodes``
-          list; every node is a mapping and has a unique id (``id`` if given,
-          otherwise ``nodeN`` / ``node<index+1>``).
-        * ``role`` of a node, when present, is a string or a list of strings.
-        * A multisite configuration (more than one entry in ``globals``) gives
-          every cluster a unique, non-empty string ``name``.
+    Delegates to :func:`cephforge.core.templates.validate_template` with
+    ``expected_kind="Topology"``.
 
     Raises:
         ValidationError: On the first violation found.
     """
-    if not isinstance(conf, dict):
-        raise ValidationError("The cluster configuration must be a mapping.")
-    clusters = conf.get("globals")
-    if not isinstance(clusters, list) or not clusters:
-        raise ValidationError("The cluster configuration needs a 'globals' list.")
-
-    seen_names: List[str] = []
-    for idx, cluster in enumerate(clusters):
-        ceph_cluster = (
-            cluster.get("ceph-cluster") if isinstance(cluster, dict) else None
-        )
-        if not isinstance(ceph_cluster, dict):
-            raise ValidationError(f"globals[{idx}] needs a 'ceph-cluster' mapping.")
-        if len(clusters) > 1:
-            name = ceph_cluster.get("name")
-            if not isinstance(name, str) or not name:
-                raise ValidationError(
-                    f"globals[{idx}]: a multisite configuration needs a 'name' "
-                    "for every cluster."
+    validator = validate_template(conf, expected_kind=TOPOLOGY_KIND)
+    spec = conf.get("spec") if isinstance(conf, Mapping) else None
+    clusters = (spec or {}).get("ceph-cluster") if isinstance(spec, Mapping) else None
+    if isinstance(clusters, list):
+        for ceph_cluster in clusters:
+            if isinstance(ceph_cluster, Mapping):
+                nodes = ceph_cluster.get("nodes") or {}
+                get_logger("config").info(
+                    "Cluster %s: %d node(s) validated",
+                    ceph_cluster.get("name", "ceph"),
+                    len(nodes) if isinstance(nodes, Mapping) else 0,
                 )
-            if name in seen_names:
-                raise ValidationError(
-                    f"globals[{idx}]: cluster name '{name}' is used more than once."
-                )
-            seen_names.append(name)
-        entries = _node_entries(ceph_cluster, idx)
-        for node_id, node in entries.items():
-            role = node.get("role")
-            if role is None:
-                continue
-            roles = role if isinstance(role, list) else [role]
-            if not all(isinstance(item, str) for item in roles):
-                raise ValidationError(
-                    f"globals[{idx}]: role of node '{node_id}' must be a string "
-                    "or a list of strings."
-                )
-        get_logger("config").info(
-            "Cluster %s: %d node(s) validated",
-            ceph_cluster.get("name", "ceph"),
-            len(entries),
-        )
+    _ = validator
 
 
 def validate_vm_conf(
@@ -595,14 +518,14 @@ def prepare_vm_confs(
 
     logger = get_logger("config")
     written: List[Path] = []
-    for index, cluster in enumerate(conf.get("globals") or []):
-        ceph_cluster = cluster.get("ceph-cluster") or {}
+    spec = conf.get("spec") or {}
+    for index, ceph_cluster in enumerate(spec.get("ceph-cluster") or []):
         vm_conf_path = ceph_cluster.get("vm-conf")
         if not vm_conf_path:
             continue
 
         cluster_vm_conf = load_yaml_mapping(
-            vm_conf_path, f"the VM configuration of globals[{index}]"
+            vm_conf_path, f"the VM configuration of spec.ceph-cluster[{index}]"
         )
         if image:
             apply_image(cluster_vm_conf, cloud_type, image)
@@ -661,6 +584,7 @@ def prepare_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
         logger.info("Custom config keys: %s", ", ".join(sorted(inputs.custom_config)))
 
     validate_conf(topology)
+    TopologyValidator(topology).validate_provider_supported(inputs.provider)
     validate_vm_conf(os_conf, inputs.provider, validate_image=not inputs.image)
 
     prepare_vm_confs(
@@ -674,6 +598,7 @@ def prepare_topology_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
     logger = get_logger("cli")
     topology = load_yaml_mapping(inputs.topology, "--topology")
     validate_conf(topology)
+    TopologyValidator(topology).validate_provider_supported(inputs.provider)
     credentials = resolve_merged_config(inputs.config, inputs.credentials)
     logger.info(
         "Provider: %s, topology: %s, env: %s",
