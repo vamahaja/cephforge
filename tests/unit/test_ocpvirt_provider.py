@@ -50,13 +50,15 @@ CUSTOM = {"ocpvirt_namespace": "example"}
 def cluster(**extra):
     conf = {
         "name": "ceph",
-        "node1": {
-            "role": ["installer", "mon"],
-            "no-of-volumes": 2,
-            "disk-size": 20,
+        "nodes": {
+            "node1": {
+                "role": ["installer", "mon"],
+                "no-of-volumes": 2,
+                "disk-size": 20,
+            },
+            "node2": {"role": ["osd"], "no-of-volumes": 1, "disk-size": 20},
+            "node3": {"role": ["client"]},
         },
-        "node2": {"role": ["osd"], "no-of-volumes": 1, "disk-size": 20},
-        "node3": {"role": ["client"]},
     }
     conf.update(extra)
     return {"ceph-cluster": conf}
@@ -227,7 +229,9 @@ class TestCreateNodes:
 
     def test_node_image_override(self, provider, api):
         conf = cluster()
-        conf["ceph-cluster"]["node3"]["image-name"] = "https://h.example/o.qcow2"
+        conf["ceph-cluster"]["nodes"]["node3"]["image-name"] = (
+            "https://h.example/o.qcow2"
+        )
         run(provider, conf=conf)
         vm = api.objects[("virtualmachines", NS, "ceph-run1-node3")]
         source = vm["spec"]["dataVolumeTemplates"][0]["spec"]["source"]
@@ -272,7 +276,7 @@ class TestCreateNodes:
         assert sizes == [(3, 2), (3, 3)]
 
     def test_no_volume_calls_when_no_data_disks(self, provider, api):
-        conf = {"ceph-cluster": {"name": "ceph", "node1": {"role": ["osd"]}}}
+        conf = {"ceph-cluster": {"name": "ceph", "nodes": {"node1": {"role": ["osd"]}}}}
         run(provider, conf=conf)
         assert api.count("create", "datavolumes") == 0
 

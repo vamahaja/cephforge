@@ -6,60 +6,96 @@
 #     --topology topologies/multisite/2x4node-3mon-2osd-1rgw.yaml \
 #     --provider <ibmc|ocpvirt|onecloud>
 #
-# Each entry of `globals` is one site and needs a unique `name`. Node ids
-# are unique within a site.
+# Each entry of `spec.ceph-cluster` is one site and needs a unique `name`.
+# Node ids are unique within a site.
 #
 # Nodes of each site:
 #   node1  admin/installer host with the first mon and mgr
 #   node2  mon, mgr and 3 OSD disks
 #   node3  mon and 3 OSD disks
 #   node4  rgw (the multisite endpoint of the site)
-globals:
-  - ceph-cluster:
-      name: ceph-pri
-      node1:
-        role:
-          - _admin
-          - installer
-          - mon
-          - mgr
-      node2:
-        role:
-          - mon
-          - mgr
-          - osd
-        no-of-volumes: 3
-        disk-size: 20
-      node3:
-        role:
-          - mon
-          - osd
-        no-of-volumes: 3
-        disk-size: 20
-      node4:
-        role:
-          - rgw
-  - ceph-cluster:
-      name: ceph-sec
-      node1:
-        role:
-          - _admin
-          - installer
-          - mon
-          - mgr
-      node2:
-        role:
-          - mon
-          - mgr
-          - osd
-        no-of-volumes: 3
-        disk-size: 20
-      node3:
-        role:
-          - mon
-          - osd
-        no-of-volumes: 3
-        disk-size: 20
-      node4:
-        role:
-          - rgw
+
+apiVersion: cephforge.io/v1alpha1
+kind: Topology
+metadata:
+  name: 2x4node-3mon-2osd-1rgw
+  description: >-
+    Multisite Ceph setup: two 4-node clusters (3 mon, 2 OSD nodes,
+    1 rgw each).
+  labels:
+    component: multisite
+    tier: smoke
+  annotations:
+    owner: ceph-qe
+  providers:
+    - ibmc
+    - ocpvirt
+    - onecloud
+
+spec:
+  defaults:
+    ttl-hours: 8
+    tags:
+      managed-by: cephforge
+
+  ceph-cluster:
+    - name: ceph-pri
+      labels:
+        cluster: multisite
+        site-role: primary
+      ceph:
+        deployment-tool: cephadm
+        osd-spec: explicit-devices
+      nodes:
+        node1:
+          role:
+            - _admin
+            - installer
+            - mon
+            - mgr
+        node2:
+          role:
+            - mon
+            - mgr
+            - osd
+          no-of-volumes: 3
+          disk-size: 20
+        node3:
+          role:
+            - mon
+            - osd
+          no-of-volumes: 3
+          disk-size: 20
+        node4:
+          role:
+            - rgw
+    - name: ceph-sec
+      labels:
+        cluster: multisite
+        site-role: secondary
+      ceph:
+        deployment-tool: cephadm
+        osd-spec: explicit-devices
+      nodes:
+        node1:
+          role:
+            - _admin
+            - installer
+            - mon
+            - mgr
+        node2:
+          role:
+            - mon
+            - mgr
+            - osd
+          no-of-volumes: 3
+          disk-size: 20
+        node3:
+          role:
+            - mon
+            - osd
+          no-of-volumes: 3
+          disk-size: 20
+        node4:
+          role:
+            - rgw

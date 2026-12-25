@@ -27,7 +27,7 @@ from cephforge.core.exceptions import NodeError, ValidationError
 from cephforge.core.logger import get_logger
 from cephforge.core.models import RolesContainer
 from cephforge.providers.base import CloudProvider, DestroyResult, SSHSettings
-from cephforge.providers.common import pick_run_nodes
+from cephforge.providers.common import cluster_nodes, pick_run_nodes
 from cephforge.providers.factory import register_provider
 from cephforge.providers.onecloud import lookup
 from cephforge.providers.onecloud.api import (
@@ -314,6 +314,7 @@ class OnecloudProvider(CloudProvider):
                 runs.setdefault(found_id, {}).update(vms)
         found_run, found = pick_run_nodes(runs, keys, run_id)
 
+        cluster_node_map = cluster_nodes(ceph_cluster)
         nodes: Dict[str, OnecloudNode] = {}
         for key in keys:
             vm = found[key]
@@ -321,7 +322,7 @@ class OnecloudProvider(CloudProvider):
             if vmid is None:
                 raise NodeError(f"VM {vm_name(vm) or key} has no id.")
             vm.update(api.get_vm(vmid))
-            node_dict = ceph_cluster.get(key) or {}
+            node_dict = cluster_node_map.get(key) or {}
             nodes[key] = OnecloudNode(
                 vm,
                 api,

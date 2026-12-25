@@ -109,7 +109,7 @@ def make_cluster(**nodes: Any) -> Dict[str, Any]:
             "node2": {"role": ["osd"], "no-of-volumes": 2, "disk-size": 20},
             "node3": {"role": ["client"]},
         }
-    return {"ceph-cluster": dict({"name": "ceph"}, **nodes)}
+    return {"ceph-cluster": {"name": "ceph", "nodes": nodes}}
 
 
 def sdk_error(status: Optional[int], message: str = "failed") -> IbmcApiError:

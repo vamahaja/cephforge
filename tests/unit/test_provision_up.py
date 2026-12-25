@@ -16,7 +16,10 @@ from cephforge.providers.provisioner import Provisioner as RealProvisioner
 from tests.unit.provision_fakes import KEY_PATH, FakeProvider, FakeSSH, reset_provider
 
 CLUSTER_CONF = {
-    "globals": [{"ceph-cluster": {"name": "ceph", "node1": {"role": ["mon"]}}}]
+    "apiVersion": "cephforge.io/v1alpha1",
+    "kind": "Topology",
+    "metadata": {"name": "test"},
+    "spec": {"ceph-cluster": [{"name": "ceph", "nodes": {"node1": {"role": ["mon"]}}}]},
 }
 VM_CONF = {
     "id": "rhel",
@@ -418,11 +421,11 @@ class TestSshOptions:
         cluster_vm_conf = tmp_path / "cluster-vm.yaml"
         cluster_vm_conf.write_text(yaml.safe_dump(VM_CONF))
         conf = yaml.safe_load(files["conf"].read_text())
-        conf["globals"][0]["ceph-cluster"]["vm-conf"] = str(cluster_vm_conf)
+        conf["spec"]["ceph-cluster"][0]["vm-conf"] = str(cluster_vm_conf)
         files["conf"].write_text(yaml.safe_dump(conf))
         argv = _argv(tmp_path, files, "--ssh-private-key", str(private))
         assert cli.main(argv) == exit_codes.EXIT_OK
-        copy = FakeRunner.instances[0].prepared.topology["globals"][0]["ceph-cluster"][
+        copy = FakeRunner.instances[0].prepared.topology["spec"]["ceph-cluster"][0][
             "vm-conf"
         ]
         assert Path(copy).parent == tmp_path / "logs"
@@ -480,18 +483,20 @@ class TestEndToEnd:
         assert stat.S_IMODE(store.stat().st_mode) == 0o600
 
         data = yaml.safe_load(text)
-        assert list(data) == ["globals"]
-        (item,) = data["globals"]
-        cluster = item["ceph-cluster"]
+        assert list(data) == ["apiVersion", "kind", "metadata", "spec"]
+        assert data["apiVersion"] == "cephforge.io/v1alpha1"
+        assert data["kind"] == "ClusterConfig"
+        assert data["metadata"]["provider"] == "ocpvirt"
+        (cluster,) = data["spec"]["ceph-cluster"]
         assert list(cluster) == ["name", "networks", "nodes"]
         assert cluster["networks"] == {"public": ["10.1.0.0/24"]}
-        assert [n["id"] for n in cluster["nodes"]] == ["node1", "node2", "node3"]
-        for node in cluster["nodes"]:
-            assert node["root_private_key"] == KEY_PATH
+        assert list(cluster["nodes"]) == ["node1", "node2", "node3"]
+        for node in cluster["nodes"].values():
+            assert node["root-private-key"] == KEY_PATH
             assert "pool" not in node["role"]
-        assert cluster["nodes"][0]["role"] == ["mon", "mgr", "installer"]
-        assert cluster["nodes"][1]["volumes"] == ["/dev/vdb", "/dev/vdc"]
-        assert "volumes" not in cluster["nodes"][0]
+        assert cluster["nodes"]["node1"]["role"] == ["mon", "mgr", "installer"]
+        assert cluster["nodes"]["node2"]["volumes"] == ["/dev/vdb", "/dev/vdc"]
+        assert "volumes" not in cluster["nodes"]["node1"]
 
         assert sleeps[0] == 15
         assert sorted(set(ssh.closed)) == ["node1", "node2", "node3"]
@@ -524,7 +529,7 @@ class TestMain:
 
         runner = FakeRunner.instances[0]
         assert runner.inputs.provider == "ocpvirt"
-        assert runner.prepared.topology["globals"][0]["ceph-cluster"]["name"] == "ceph"
+        assert runner.prepared.topology["spec"]["ceph-cluster"][0]["name"] == "ceph"
         assert runner.prepared.os_conf == VM_CONF
         assert runner.prepared.credentials == {}
         assert runner.run_dir == tmp_path / "logs"
@@ -608,7 +613,7 @@ class TestMain:
     def test_invalid_cluster_conf_returns_2_and_logs(self, tmp_path, files, capsys):
         files["conf"].write_text("globals: []\n")
         assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_USAGE
-        assert "globals" in capsys.readouterr().err
+        assert "apiVersion" in capsys.readouterr().err
 
     def test_invalid_utf8_cluster_conf_is_a_usage_error(self, tmp_path, files, capsys):
         files["conf"].write_bytes(b"globals: \xff\xfe\n")

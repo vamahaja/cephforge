@@ -35,9 +35,14 @@ def make_inputs(tmp_path, **kw):
 
 def make_conf(*names):
     return {
-        "globals": [
-            {"ceph-cluster": {"name": n, "node1": {"role": ["mon"]}}} for n in names
-        ]
+        "apiVersion": "cephforge.io/v1alpha1",
+        "kind": "Topology",
+        "metadata": {"name": "test"},
+        "spec": {
+            "ceph-cluster": [
+                {"name": n, "nodes": {"node1": {"role": ["mon"]}}} for n in names
+            ]
+        },
     }
 
 
@@ -81,10 +86,15 @@ class TestClusterDestroyer:
 
     def test_duplicate_cluster_name_fails(self, tmp_path, capsys):
         conf = {
-            "globals": [
-                {"ceph-cluster": {"name": "dup"}},
-                {"ceph-cluster": {"name": "dup"}},
-            ]
+            "apiVersion": "cephforge.io/v1alpha1",
+            "kind": "Topology",
+            "metadata": {"name": "dup"},
+            "spec": {
+                "ceph-cluster": [
+                    {"name": "dup", "nodes": {"node1": {"role": ["mon"]}}},
+                    {"name": "dup", "nodes": {"node1": {"role": ["mon"]}}},
+                ]
+            },
         }
         d = make_destroyer(tmp_path, conf=conf)
         assert d.run() == 1

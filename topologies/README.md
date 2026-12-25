@@ -21,22 +21,52 @@ Cluster topologies are grouped in one directory per component:
 ## Format
 
 ```yaml
-globals:
-  - ceph-cluster:
-      name: ceph
-      node1:
-        role: [_admin, installer, mon, mgr]
-      node2:
-        role: [mon, osd]
-        no-of-volumes: 3   # extra data disks
-        disk-size: 20      # GB per disk
+apiVersion: cephforge.io/v1alpha1
+kind: Topology
+metadata:
+  name: example
+  description: >-
+    Short description of the topology.
+  labels:
+    component: minimal
+    tier: smoke
+  annotations:
+    owner: ceph-qe
+  providers:
+    - ibmc
+    - ocpvirt
+    - onecloud
+
+spec:
+  defaults:
+    ttl-hours: 8
+    tags:
+      managed-by: cephforge
+
+  ceph-cluster:
+    - name: ceph
+      labels:
+        cluster: single
+      ceph:
+        deployment-tool: cephadm
+        osd-spec: explicit-devices
+      nodes:
+        node1:
+          role: [_admin, installer, mon, mgr]
+        node2:
+          role: [mon, osd]
+          no-of-volumes: 3   # extra data disks
+          disk-size: 20      # GB per disk
 ```
 
-- `globals` is a non-empty list; each entry has a `ceph-cluster` mapping.
-- A multisite setup has more than one entry in `globals`, one per site. Every
-  site needs a unique `name`; node ids only need to be unique within a site.
-- Nodes are `nodeN` keys (or a `nodes` list). Each node is a mapping with a
-  unique id: `id` if set, otherwise `nodeN`.
+- `apiVersion` is `cephforge.io/v1alpha1` and `kind` is `Topology`.
+- `metadata.name` is required. `description`, `labels`, `annotations` and
+  `providers` (list of supported providers) are optional.
+- `spec.defaults` holds optional `ttl-hours` and `tags`.
+- `spec.ceph-cluster` is a non-empty list of cluster mappings. A multisite
+  setup has more than one entry, one per site, each with a unique `name`;
+  node ids only need to be unique within a site.
+- Nodes are defined under `nodes` as `nodeN` keys (`node1`, `node2`, ...).
 - `role` is a string or a list of strings.
 - `no-of-volumes` and `disk-size` add data disks to a node.
 - Images are not part of a cluster definition; they are configured separately in OS configurations.
