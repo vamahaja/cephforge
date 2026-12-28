@@ -5,14 +5,14 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, TypeVar
 
 from cephforge.cli.exit_codes import (
     EXIT_FAILURE,
     EXIT_INTERRUPTED,
     EXIT_USAGE,
 )
-from cephforge.core.config import RunInputs, expand_path, provider_conf_dir
+from cephforge.core.config import expand_path, provider_conf_dir
 from cephforge.core.exceptions import CephForgeError, ValidationError
 from cephforge.core.logger import (
     LOG_FILE_NAME,
@@ -23,6 +23,8 @@ from cephforge.core.logger import (
 from cephforge.providers.factory import registered_providers
 
 OCPVIRT_CONF_DIR = provider_conf_dir("ocpvirt")
+
+InputsT = TypeVar("InputsT")
 
 NAMESPACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")
 ENV_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")
@@ -125,8 +127,8 @@ def check_output_cluster_conf(
 
 def execute_provision_command(
     args: argparse.Namespace,
-    validate_fn: Callable[[argparse.Namespace], RunInputs],
-    action_fn: Callable[[RunInputs, Path, Any, str], int],
+    validate_fn: Callable[[argparse.Namespace], InputsT],
+    action_fn: Callable[[InputsT, Path, Any, str], int],
     *,
     interrupt_message: str,
 ) -> int:

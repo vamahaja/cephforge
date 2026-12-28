@@ -35,7 +35,7 @@ class TestActionHint:
         err = _error(capsys, ["provision", "--foo", "x"])
         assert "invalid choice: 'x'" in err
         assert "hint: '--foo' was given before the action" in err
-        assert "{up,destroy,status}" in err
+        assert "{up,destroy,status,datasource,ds}" in err
 
     def test_no_hint_for_plain_typo(self, capsys):
         err = _error(capsys, ["manifest", "bogus"])

@@ -2,7 +2,7 @@
 
 import argparse
 
-from cephforge.cli.provision import destroy, status, up
+from cephforge.cli.provision import datasource, destroy, status, up
 
 
 def register(tools: "argparse._SubParsersAction") -> None:
@@ -37,3 +37,13 @@ def register(tools: "argparse._SubParsersAction") -> None:
     )
     status.add_arguments(status_parser)
     status_parser.set_defaults(func=status.run)
+
+    datasource_parser = actions.add_parser(
+        "datasource",
+        aliases=["ds"],
+        help="Import a QCOW2 or ISO image as an OCP Virt DataSource.",
+        description="Import a QCOW2 or ISO image from a URL into OpenShift "
+        "Virtualization as a snapshot-backed DataSource (provider ocpvirt).",
+    )
+    datasource.add_arguments(datasource_parser)
+    datasource_parser.set_defaults(func=datasource.run)

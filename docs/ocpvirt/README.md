@@ -95,6 +95,62 @@ full URL:   datasource://openshift-virtualization-os-images/rhel9
 DataVolume: sourceRef -> DataSource rhel9 in openshift-virtualization-os-images
 ```
 
+## Importing images as DataSources
+
+`cephforge provision datasource` (alias `ds`) imports a QCOW2 or ISO image from
+an `https` URL and publishes it as a snapshot-backed CDI `DataSource` in the
+namespace of the namespace config, ready to be used in the
+[datasources map](#datasources-map). It works only with `--provider ocpvirt`
+(the default).
+
+```bash
+uv run cephforge provision datasource \
+    --source-url https://artifactory.example.invalid/repo/ceph-image-1.qcow2 \
+    --name ceph-image-1 \
+    -c ocpvirt_namespace=<name> \
+    [-c storage_class=<storage-class>]
+```
+
+| Option | Description |
+| --- | --- |
+| `--source-url` | `https` URL of a `.qcow2` or `.iso` image (required) |
+| `--name` | Name of the `DataSource` and its `VolumeSnapshot` (required, lowercase, at most 54 characters) |
+| `-c ocpvirt_namespace=<name>` | Namespace config to use (required) |
+| `-c storage_class=<name>` | Overrides `storage_class` of the namespace config |
+| `--config` / `--credentials` | `provider.ocpvirt` credentials and the optional `artifactory` section, resolved like in [`provision up`](../provision/README.md#up) |
+
+What the command does:
+
+1. Computes the PVC size from the image (the virtual size in the qcow2 header,
+   the `Content-Length` of an ISO) plus the CDI overhead, rounded up to whole `Gi`.
+2. For an Artifactory URL creates a temporary Secret with the header
+   `Authorization: Bearer <artifactory.token>` (used as CDI `secretExtraHeaders`).
+3. Creates a temporary `DataVolume` (`contentType: kubevirt`, for both QCOW2 and
+   ISO) and waits until it is `Succeeded`.
+4. Creates a `VolumeSnapshot` named `--name` and waits until it is ready.
+5. Creates the `DataSource` named `--name` that references the snapshot.
+6. Deletes the temporary `DataVolume`, PVC and Secret, also when a step fails.
+   A snapshot without a `DataSource` is removed too.
+
+The command fails when a `DataSource`, `VolumeSnapshot`, temporary
+`DataVolume` or a PVC named `<name>-import` already exists; delete it first or
+choose another name. The default `VolumeSnapshotClass` of the storage class is
+used. While sizing the image, redirects are followed only over `https`, and the
+token is dropped when a redirect changes the host or port.
+
+The Artifactory token is read from the `artifactory` section of the same
+configuration sources as the credentials (see the
+[example file](cred-example.yaml)):
+
+```yaml
+artifactory:
+  token: "<artifactory-token>"
+```
+
+An Artifactory URL (host containing `artifactory`) requires the token; without
+it the command fails before any resource is created. The token is never logged
+or shown in error messages.
+
 ## OS configuration (`conf/os/ocpvirt/*.yaml`)
 
 Contains only:

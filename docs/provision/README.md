@@ -177,6 +177,25 @@ uv run cephforge provision destroy \
 Use `--dry-run` to discover and preview matching resources without deleting them.
 `--config` and `--credentials` resolve as described under [Up](#up).
 
+## Datasource
+
+`cephforge provision datasource` (alias `ds`) imports a QCOW2 or ISO image from
+a URL into OCP Virt as a snapshot-backed CDI `DataSource` (`--provider ocpvirt`
+only, the default). See the [OCP Virtualization guide](../ocpvirt/README.md#importing-images-as-datasources).
+
+```
+uv run cephforge provision datasource \
+    --source-url <https://host/image.qcow2|image.iso> \
+    --name <datasource-name> \
+    [--config <config.yaml>] \
+    [--credentials <credentials.yaml>] \
+    -c ocpvirt_namespace=<namespace> \
+    [-c storage_class=<name>]
+```
+
+`--config` and `--credentials` resolve as described under [Up](#up). The exit
+codes are listed below.
+
 ## Exit codes
 
 | Code | Meaning |

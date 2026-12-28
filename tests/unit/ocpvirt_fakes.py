@@ -71,6 +71,11 @@ class FakeKubeApi:
         self.vm_create_failures: Dict[str, List[Exception]] = {}
         self.dv_create_failures: Dict[str, Exception] = {}
         self.dv_phase = "Succeeded"
+        self.snapshot_ready = True
+        self.pvcs: Dict[str, Any] = {}
+        self.pvc_deleted: List[str] = []
+        # Plurals whose create is stored and then fails (unknown outcome).
+        self.fail_after_create: Dict[str, Exception] = {}
         self.no_ip = False
         self.secret_create_error: Optional[Exception] = None
 
@@ -113,6 +118,17 @@ class FakeKubeApi:
         body = dict(body)
         if plural == "datavolumes":
             body["status"] = {"phase": self.dv_phase}
+            body["metadata"] = dict(body["metadata"], uid=f"uid-{name}")
+            self.pvcs[name] = SimpleNamespace(
+                metadata=SimpleNamespace(
+                    name=name,
+                    owner_references=[
+                        SimpleNamespace(kind="DataVolume", name=name, uid=f"uid-{name}")
+                    ],
+                )
+            )
+        if plural == "volumesnapshots":
+            body["status"] = {"readyToUse": self.snapshot_ready}
         if plural == "virtualmachines":
             body["status"] = {"printableStatus": self.vm_status.get(name, "Running")}
             if not self.no_ip:
@@ -122,6 +138,8 @@ class FakeKubeApi:
                     "status": {"interfaces": [{"ipAddress": ip}], "phase": "Running"}
                 }
         self.objects[(plural, namespace, name)] = body
+        if plural in self.fail_after_create:
+            raise self.fail_after_create[plural]
 
     def delete_object(self, group, version, plural, namespace, name):
         self.calls.append(("delete", plural))
@@ -161,6 +179,14 @@ class FakeKubeApi:
         if name not in self.secrets:
             raise api_error(404)
         del self.secrets[name]
+
+    def read_pvc(self, name, namespace):
+        return self.pvcs.get(name)
+
+    def delete_pvc(self, name, namespace):
+        self.calls.append(("delete", "pvc"))
+        self.pvcs.pop(name, None)
+        self.pvc_deleted.append(name)
 
     def list_limit_ranges(self, namespace):
         return list(self.limit_ranges)

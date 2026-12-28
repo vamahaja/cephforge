@@ -272,6 +272,29 @@ class KubeApi:
             "delete secret", self.core_api.delete_namespaced_secret, name, namespace
         )
 
+    def read_pvc(self, name: str, namespace: str) -> Optional[Any]:
+        """Return a PersistentVolumeClaim, None on HTTP 404."""
+        try:
+            return self._call(
+                "read persistentvolumeclaim",
+                self.core_api.read_namespaced_persistent_volume_claim,
+                name,
+                namespace,
+            )
+        except KubeApiError as exc:
+            if exc.status == 404:
+                return None
+            raise
+
+    def delete_pvc(self, name: str, namespace: str) -> None:
+        """Delete a PersistentVolumeClaim (raises KubeApiError, 404 too)."""
+        self._call(
+            "delete persistentvolumeclaim",
+            self.core_api.delete_namespaced_persistent_volume_claim,
+            name,
+            namespace,
+        )
+
     def list_limit_ranges(self, namespace: str) -> List[Any]:
         """Return the LimitRange objects of a namespace."""
         response = self._call(
