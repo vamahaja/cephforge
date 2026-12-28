@@ -79,42 +79,49 @@ class TestBuild:
         conf = builder().build([Cluster("ceph", [node])])
 
         assert conf == {
-            "globals": [
-                {
-                    "ceph-cluster": {
+            "apiVersion": "cephforge.io/v1alpha1",
+            "kind": "ClusterConfig",
+            "metadata": {
+                "name": "my-vms",
+                "run-id": "RUN123",
+                "provider": "ibmc",
+                "env": "my-vms",
+            },
+            "spec": {
+                "ceph-cluster": [
+                    {
                         "name": "ceph",
                         "networks": {"public": ["10.1.0.0/24"]},
-                        "nodes": [
-                            {
-                                "id": "node1",
+                        "nodes": {
+                            "node1": {
                                 "hostname": "node1.example.com",
                                 "ip": "10.1.0.5",
                                 "role": ["mon", "mgr"],
-                                "root_private_key": "/keys/id_test",
+                                "root-private-key": "/keys/id_test",
                                 "volumes": ["/dev/vdb"],
                             }
-                        ],
+                        },
                     }
-                }
-            ]
+                ]
+            },
         }
 
     def test_pool_dropped_and_roles_unique(self):
         node = make_node(roles=())
         assert "pool" in node.roles
         node.roles._roles.extend(["mon", "mon"])
-        entry = builder().build([Cluster("c", [node])])["globals"][0]["ceph-cluster"]
-        assert entry["nodes"][0]["role"] == ["mon"]
+        entry = builder().build([Cluster("c", [node])])["spec"]["ceph-cluster"][0]
+        assert entry["nodes"]["node1"]["role"] == ["mon"]
 
     def test_node_without_roles_has_empty_role_list(self):
         node = make_node(roles=())
-        entry = builder().build([Cluster("c", [node])])["globals"][0]["ceph-cluster"]
-        assert entry["nodes"][0]["role"] == []
+        entry = builder().build([Cluster("c", [node])])["spec"]["ceph-cluster"][0]
+        assert entry["nodes"]["node1"]["role"] == []
 
     def test_no_volumes_key_without_disks(self):
         node = make_node(volumes=0)
-        entry = builder().build([Cluster("c", [node])])["globals"][0]["ceph-cluster"]
-        assert "volumes" not in entry["nodes"][0]
+        entry = builder().build([Cluster("c", [node])])["spec"]["ceph-cluster"][0]
+        assert "volumes" not in entry["nodes"]["node1"]
 
     def test_unique_subnets_in_order(self):
         nodes = [
@@ -123,7 +130,7 @@ class TestBuild:
             make_node("node3", subnet="10.2.0.0/24", ip="10.2.0.7"),
         ]
         conf = builder().build([Cluster("c", nodes)])
-        public = conf["globals"][0]["ceph-cluster"]["networks"]["public"]
+        public = conf["spec"]["ceph-cluster"][0]["networks"]["public"]
         assert public == ["10.1.0.0/24", "10.2.0.0/24"]
 
     def test_several_subnets_warn(self, caplog):
@@ -145,7 +152,7 @@ class TestBuild:
         with pytest.raises(ValidationError) as exc:
             builder().build([Cluster("c", [node])])
         message = str(exc.value)
-        assert "root_private_key" in message
+        assert "root-private-key" in message
         assert "RUN123" in message and "not deleted" in message
 
     def test_key_check_happens_before_disks_are_read(self):
@@ -169,10 +176,8 @@ class TestBuild:
             Cluster("b", [make_node("node1", subnet="10.9.0.0/24")]),
         ]
         conf = builder().build(clusters)
-        assert [g["ceph-cluster"]["name"] for g in conf["globals"]] == ["a", "b"]
-        assert conf["globals"][1]["ceph-cluster"]["networks"]["public"] == [
-            "10.9.0.0/24"
-        ]
+        assert [c["name"] for c in conf["spec"]["ceph-cluster"]] == ["a", "b"]
+        assert conf["spec"]["ceph-cluster"][1]["networks"]["public"] == ["10.9.0.0/24"]
 
     def test_same_node_id_in_two_clusters_keeps_volumes_apart(self):
         clusters = [
@@ -180,7 +185,7 @@ class TestBuild:
             Cluster("b", [make_node("node1", volumes=1, disks=["/dev/vdc"])]),
         ]
         conf = builder().build(clusters)
-        vols = [g["ceph-cluster"]["nodes"][0]["volumes"] for g in conf["globals"]]
+        vols = [c["nodes"]["node1"]["volumes"] for c in conf["spec"]["ceph-cluster"]]
         assert vols == [["/dev/vdb"], ["/dev/vdc"]]
 
     def test_ipv6_address_and_subnet_are_used(self):
@@ -196,10 +201,10 @@ class TestBuild:
             roles=["mon"],
             private_key_path="/k",
         )
-        entry = builder().build([Cluster("c", [node], use_ipv6=True)])["globals"][0][
+        entry = builder().build([Cluster("c", [node], use_ipv6=True)])["spec"][
             "ceph-cluster"
-        ]
-        assert entry["nodes"][0]["ip"] == "fd00::5"
+        ][0]
+        assert entry["nodes"]["node1"]["ip"] == "fd00::5"
         assert entry["networks"]["public"] == ["fd00::/64"]
 
     def test_output_is_plain_yaml_safe_data(self):

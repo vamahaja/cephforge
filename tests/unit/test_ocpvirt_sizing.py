@@ -167,7 +167,7 @@ class TestApplyVmProfile:
 
 class TestNodeEntries:
     def test_consecutive_only(self):
-        conf = {"node1": {"a": 1}, "node2": {"a": 2}, "node4": {"a": 4}}
+        conf = {"nodes": {"node1": {"a": 1}, "node2": {"a": 2}, "node4": {"a": 4}}}
         assert node_entries(conf) == [{"a": 1}, {"a": 2}]
 
     def test_empty(self):

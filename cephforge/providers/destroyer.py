@@ -100,7 +100,7 @@ class ClusterDestroyer:
 
     def _cluster_entries(self) -> List[Dict[str, Any]]:
         """Return the ``ceph-cluster`` mappings; names must be unique."""
-        return cluster_entries(self.prepared.topology, allow_unwrapped=True)
+        return cluster_entries(self.prepared.topology)
 
     def _report_failure(self, exc: Exception) -> None:
         """Log the details and print a message."""

@@ -48,11 +48,17 @@ class TestClusterSection:
 
 class TestNodeKeys:
     def test_numeric_order_beyond_99(self):
-        cluster = {"name": "c", "node2": {}, "node10": {}, "node101": {}, "node1": {}}
+        cluster = {
+            "name": "c",
+            "nodes": {"node2": {}, "node10": {}, "node101": {}, "node1": {}},
+        }
         assert node_keys(cluster) == ["node1", "node2", "node10", "node101"]
 
     def test_ignores_other_keys(self):
-        cluster = {"node1": {}, "nodes": [], "node": {}, "nodeX": {}, "name": "c"}
+        cluster = {
+            "name": "c",
+            "nodes": {"node1": {}, "node": {}, "nodeX": {}, "extra": {}},
+        }
         assert node_keys(cluster) == ["node1"]
 
 
@@ -195,7 +201,7 @@ class TestBuildSpecs:
             specs_for({"extra": {}})
 
     def test_node_must_be_mapping(self):
-        cluster = {"name": "c", "node1": "x"}
+        cluster = {"name": "c", "nodes": {"node1": "x"}}
         params = validate_vm_conf(make_vm_conf(), cluster, make_config())
         with pytest.raises(ValidationError, match="node1"):
             build_specs(cluster, params, make_config(), "R", None)

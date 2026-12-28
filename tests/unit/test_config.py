@@ -12,7 +12,12 @@ PUB_KEY = "ssh-rsa AAAAB3placeholder test@example"
 
 
 def _conf(**cluster):
-    return {"globals": [{"ceph-cluster": {"name": "ceph", **cluster}}]}
+    return {
+        "apiVersion": "cephforge.io/v1alpha1",
+        "kind": "Topology",
+        "metadata": {"name": "test"},
+        "spec": {"ceph-cluster": [{"name": "ceph", **cluster}]},
+    }
 
 
 class TestResolveUseIpv6:
@@ -328,11 +333,7 @@ class TestPrepareRunConfig:
     @staticmethod
     def _inputs(tmp_path, **kwargs):
         topology = tmp_path / "topology.yaml"
-        topology.write_text(
-            yaml.safe_dump(
-                {"globals": [{"ceph-cluster": {"node1": {"role": ["mon"]}}}]}
-            )
-        )
+        topology.write_text(yaml.safe_dump(_conf(nodes={"node1": {"role": ["mon"]}})))
         os_conf = tmp_path / "os-conf.yaml"
         os_conf.write_text(
             yaml.safe_dump({"instance": {"create": {"image-name": "rhel-9"}}})
@@ -383,35 +384,17 @@ class TestPrepareRunConfig:
 class TestValidateConf:
     def test_valid_nodeN_keys(self):
         config.validate_conf(
-            _conf(node1={"role": ["mon"]}, node2={"role": "osd", "id": "osd1"})
+            _conf(nodes={"node1": {"role": ["mon"]}, "node2": {"role": "osd"}})
         )
 
-    def test_valid_nodes_list(self):
-        config.validate_conf(_conf(nodes=[{"role": ["mon"]}, {"id": "x"}]))
+    def test_bad_nodes_must_be_mapping(self):
+        with pytest.raises(ValidationError, match="mapping"):
+            config.validate_conf(_conf(nodes=[{"role": ["mon"]}]))
 
-    def test_duplicate_ids_in_node_keys(self):
-        with pytest.raises(ValidationError, match="unique"):
-            config.validate_conf(_conf(node1={}, node2={"id": "node1"}))
-
-    def test_duplicate_ids_in_nodes_list(self):
-        with pytest.raises(ValidationError, match="unique"):
-            config.validate_conf(_conf(nodes=[{"id": "a"}, {"id": "a"}]))
-
-    def test_generated_id_collides_with_explicit_id(self):
-        with pytest.raises(ValidationError, match="unique"):
-            config.validate_conf(_conf(nodes=[{"id": "node2"}, {}]))
-
-    @pytest.mark.parametrize("nodes", [{}, "", 0, None, {"a": 1}])
-    def test_nodes_must_be_a_list_even_if_falsy(self, nodes):
-        with pytest.raises(ValidationError, match="must be a list"):
-            config.validate_conf(_conf(node1={}, nodes=nodes))
-
-    def test_empty_nodes_list_falls_back_to_node_keys(self):
-        config.validate_conf(_conf(node1={}, nodes=[]))
-
-    def test_non_string_keys_are_ignored(self):
-        cluster = {"name": "ceph", "node1": {}, "node2": {}, 1: "x", None: "y"}
-        config.validate_conf({"globals": [{"ceph-cluster": cluster}]})
+    @pytest.mark.parametrize("nodes", ["", 0, None, {}])
+    def test_nodes_must_be_non_empty_mapping(self, nodes):
+        with pytest.raises(ValidationError):
+            config.validate_conf(_conf(nodes=nodes))
 
     @pytest.mark.parametrize(
         "bad", [None, [], "x", {}, {"globals": []}, {"globals": {}}]
@@ -420,52 +403,92 @@ class TestValidateConf:
         with pytest.raises(ValidationError):
             config.validate_conf(bad)
 
-    @pytest.mark.parametrize("cluster", ["x", {}, {"ceph-cluster": "x"}])
+    @pytest.mark.parametrize("cluster", ["x", {}, {"name": "c", "nodes": "x"}])
     def test_bad_cluster_entry(self, cluster):
-        with pytest.raises(ValidationError, match="ceph-cluster"):
-            config.validate_conf({"globals": [cluster]})
+        with pytest.raises(ValidationError):
+            config.validate_conf(
+                {
+                    "apiVersion": "cephforge.io/v1alpha1",
+                    "kind": "Topology",
+                    "metadata": {"name": "test"},
+                    "spec": {"ceph-cluster": [cluster]},
+                }
+            )
 
     def test_no_nodes(self):
         with pytest.raises(ValidationError, match="no nodes"):
-            config.validate_conf(_conf())
+            config.validate_conf(_conf(nodes={}))
 
     def test_node_must_be_mapping(self):
         with pytest.raises(ValidationError, match="mapping"):
-            config.validate_conf(_conf(node1="x"))
+            config.validate_conf(_conf(nodes={"node1": "x"}))
 
     def test_bad_role_type(self):
         with pytest.raises(ValidationError, match="role"):
-            config.validate_conf(_conf(node1={"role": [1]}))
+            config.validate_conf(_conf(nodes={"node1": {"role": [1]}}))
 
     def test_valid_multisite(self):
-        site = {"node1": {"role": ["mon"]}}
+        site = {"nodes": {"node1": {"role": ["mon"]}}}
         conf = {
-            "globals": [
-                {"ceph-cluster": {"name": "pri", **site}},
-                {"ceph-cluster": {"name": "sec", **site}},
-            ]
+            "apiVersion": "cephforge.io/v1alpha1",
+            "kind": "Topology",
+            "metadata": {"name": "multisite"},
+            "spec": {
+                "ceph-cluster": [
+                    {"name": "pri", **site},
+                    {"name": "sec", **site},
+                ]
+            },
         }
         config.validate_conf(conf)
 
     def test_multisite_needs_cluster_names(self):
-        site = {"ceph-cluster": {"node1": {}}}
+        site = {"nodes": {"node1": {}}}
         with pytest.raises(ValidationError, match="name"):
-            config.validate_conf({"globals": [site, site]})
+            config.validate_conf(
+                {
+                    "apiVersion": "cephforge.io/v1alpha1",
+                    "kind": "Topology",
+                    "metadata": {"name": "multisite"},
+                    "spec": {"ceph-cluster": [site, site]},
+                }
+            )
 
     @pytest.mark.parametrize("name", [None, "", 1])
     def test_multisite_name_must_be_a_string(self, name):
-        good = {"ceph-cluster": {"name": "pri", "node1": {}}}
-        bad = {"ceph-cluster": {"name": name, "node1": {}}}
+        good = {"name": "pri", "nodes": {"node1": {}}}
+        bad = {"name": name, "nodes": {"node1": {}}}
         with pytest.raises(ValidationError, match="name"):
-            config.validate_conf({"globals": [good, bad]})
+            config.validate_conf(
+                {
+                    "apiVersion": "cephforge.io/v1alpha1",
+                    "kind": "Topology",
+                    "metadata": {"name": "multisite"},
+                    "spec": {"ceph-cluster": [good, bad]},
+                }
+            )
 
     def test_multisite_duplicate_cluster_names(self):
-        site = {"ceph-cluster": {"name": "pri", "node1": {}}}
+        site = {"name": "pri", "nodes": {"node1": {}}}
         with pytest.raises(ValidationError, match="more than once"):
-            config.validate_conf({"globals": [site, site]})
+            config.validate_conf(
+                {
+                    "apiVersion": "cephforge.io/v1alpha1",
+                    "kind": "Topology",
+                    "metadata": {"name": "multisite"},
+                    "spec": {"ceph-cluster": [site, site]},
+                }
+            )
 
     def test_single_cluster_name_is_optional(self):
-        config.validate_conf({"globals": [{"ceph-cluster": {"node1": {}}}]})
+        config.validate_conf(
+            {
+                "apiVersion": "cephforge.io/v1alpha1",
+                "kind": "Topology",
+                "metadata": {"name": "single"},
+                "spec": {"ceph-cluster": [{"nodes": {"node1": {}}}]},
+            }
+        )
 
 
 def _vm_conf(**create):
@@ -601,11 +624,7 @@ class TestPrepareRunImage:
     @staticmethod
     def _inputs(tmp_path, provider, create, image):
         topology = tmp_path / "topology.yaml"
-        topology.write_text(
-            yaml.safe_dump(
-                {"globals": [{"ceph-cluster": {"node1": {"role": ["mon"]}}}]}
-            )
-        )
+        topology.write_text(yaml.safe_dump(_conf(nodes={"node1": {"role": ["mon"]}})))
         os_conf = tmp_path / "os-conf.yaml"
         os_conf.write_text(yaml.safe_dump({"instance": {"create": create}}))
         cred = tmp_path / "cred.yaml"
@@ -783,7 +802,7 @@ class TestPrepareVmConfs:
         run_dir = tmp_path / "run"
         run_dir.mkdir()
         cluster_inv = self._cluster_vm_conf(tmp_path)
-        conf = {"globals": [{"ceph-cluster": {"name": "ceph", "vm-conf": cluster_inv}}]}
+        conf = _conf(**{"vm-conf": cluster_inv})
         vm_conf = {"instance": {"create": {"image-name": "old"}}}
 
         written = config.prepare_vm_confs(
@@ -792,7 +811,7 @@ class TestPrepareVmConfs:
 
         assert vm_conf["instance"]["create"]["image-name"] == "img-1"
         assert "cephuser" in vm_conf["instance"]["setup"]
-        updated = conf["globals"][0]["ceph-cluster"]["vm-conf"]
+        updated = conf["spec"]["ceph-cluster"][0]["vm-conf"]
         assert written == [run_dir / "vm-conf-0-cluster-inv.yaml"]
         assert updated == str(written[0])
         assert stat.S_IMODE(written[0].stat().st_mode) == 0o600
@@ -811,9 +830,7 @@ class TestPrepareVmConfs:
         existing = run_dir / "vm-conf-0-cluster-inv.yaml"
         existing.write_text("old")
         existing.chmod(0o644)
-        conf = {
-            "globals": [{"ceph-cluster": {"vm-conf": self._cluster_vm_conf(tmp_path)}}]
-        }
+        conf = _conf(**{"vm-conf": self._cluster_vm_conf(tmp_path)})
 
         config.prepare_vm_confs(
             conf, {"instance": {"create": {"a": 1}}}, "ibmc", "img", None, run_dir
@@ -823,27 +840,25 @@ class TestPrepareVmConfs:
 
     def test_no_overrides_leaves_conf_untouched(self, tmp_path):
         cluster_inv = self._cluster_vm_conf(tmp_path)
-        conf = {"globals": [{"ceph-cluster": {"vm-conf": cluster_inv}}]}
+        conf = _conf(**{"vm-conf": cluster_inv})
         assert config.prepare_vm_confs(conf, {}, "ibmc", None, None, tmp_path) == []
-        assert conf["globals"][0]["ceph-cluster"]["vm-conf"] == cluster_inv
+        assert conf["spec"]["ceph-cluster"][0]["vm-conf"] == cluster_inv
 
     def test_clusters_without_vm_conf_are_skipped(self, tmp_path):
-        conf = {"globals": [{"ceph-cluster": {"name": "ceph"}}]}
+        conf = _conf()
         vm_conf = {"instance": {"create": {"image-name": "old"}}}
         assert (
             config.prepare_vm_confs(conf, vm_conf, "ibmc", "img", None, tmp_path) == []
         )
 
     def test_missing_cluster_vm_conf(self, tmp_path):
-        conf = {"globals": [{"ceph-cluster": {"vm-conf": str(tmp_path / "none.yaml")}}]}
+        conf = _conf(**{"vm-conf": str(tmp_path / "none.yaml")})
         vm_conf = {"instance": {"create": {"image-name": "old"}}}
         with pytest.raises(ValidationError, match="VM configuration"):
             config.prepare_vm_confs(conf, vm_conf, "ibmc", "img", None, tmp_path)
 
     def test_unwritable_run_dir(self, tmp_path):
-        conf = {
-            "globals": [{"ceph-cluster": {"vm-conf": self._cluster_vm_conf(tmp_path)}}]
-        }
+        conf = _conf(**{"vm-conf": self._cluster_vm_conf(tmp_path)})
         vm_conf = {"instance": {"create": {"image-name": "old"}}}
         with pytest.raises(ValidationError, match="Unable to write"):
             config.prepare_vm_confs(

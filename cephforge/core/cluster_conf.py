@@ -2,18 +2,25 @@
 
 The generated file uses this format::
 
-    globals:
-    - ceph-cluster:
-        name: <cluster name>
+    apiVersion: cephforge.io/v1alpha1
+    kind: ClusterConfig
+    metadata:
+      name: <env or run id>
+      run-id: <run id>
+      provider: <provider>
+      env: <env>
+    spec:
+      ceph-cluster:
+      - name: <cluster name>
         networks:
           public: [<subnet>, ...]
         nodes:
-        - id: node1
-          hostname: <hostname>
-          ip: <ip address>
-          role: [<role>, ...]
-          root_private_key: <path of the private key>
-          volumes: [/dev/vdb, ...]      # only when the node has data disks
+          node1:
+            hostname: <hostname>
+            ip: <ip address>
+            role: [<role>, ...]
+            root-private-key: <path of the private key>
+            volumes: [/dev/vdb, ...]      # only when the node has data disks
 
 Only the *path* of the SSH private key is recorded, never its content.
 """
@@ -29,6 +36,10 @@ from cephforge.core.exceptions import CephForgeError, NodeError, ValidationError
 from cephforge.core.logger import get_logger
 from cephforge.core.models import Cluster, ClusterNode
 from cephforge.core.ssh import run_on_nodes
+from cephforge.core.templates import (
+    CLUSTER_CONFIG_KIND,
+    TOPOLOGY_API_VERSION_V1ALPHA1,
+)
 
 log = get_logger("cluster_conf")
 
@@ -223,7 +234,7 @@ class ClusterConfBuilder:
                 omitted.
 
         Returns:
-            Dict with one ``globals`` entry per cluster.
+            Dict conforming to ``cephforge.io/v1alpha1`` ``ClusterConfig``.
 
         Raises:
             ValidationError: When a node has no private key path or a cluster
@@ -235,7 +246,7 @@ class ClusterConfBuilder:
                 if not node.private_key_path:
                     raise ValidationError(
                         f"No SSH private key path is known for node {_describe(node)}, "
-                        "which the cluster conf requires as root_private_key. The "
+                        "which the cluster conf requires as root-private-key. The "
                         f"systems (run id {self.run_id}, env "
                         f"{self.env}) already exist and were not "
                         "deleted. Re-run with --ssh-private-key <path>."
@@ -247,25 +258,24 @@ class ClusterConfBuilder:
         entries = []
         for cluster in clusters:
             subnets: List[str] = []
-            nodes = []
+            nodes: Dict[str, Dict[str, Any]] = {}
             for node in cluster:
                 if node.subnet:
                     subnets.append(str(node.subnet))
 
                 entry: Dict[str, Any] = {
-                    "id": str(node.id),
                     "hostname": str(node.hostname),
                     "ip": str(node.ip_address),
                     "role": [
                         str(role)
                         for role in _unique(node.roles.to_list(exclude_pool=True))
                     ],
-                    "root_private_key": str(node.private_key_path),
+                    "root-private-key": str(node.private_key_path),
                 }
                 node_volumes = volumes.get((cluster.name, node.id))
                 if node_volumes:
                     entry["volumes"] = [str(volume) for volume in node_volumes]
-                nodes.append(entry)
+                nodes[str(node.id)] = entry
 
             subnets = _unique(subnets)
             if not subnets:
@@ -284,11 +294,9 @@ class ClusterConfBuilder:
 
             entries.append(
                 {
-                    "ceph-cluster": {
-                        "name": str(cluster.name),
-                        "networks": {"public": subnets},
-                        "nodes": nodes,
-                    }
+                    "name": str(cluster.name),
+                    "networks": {"public": subnets},
+                    "nodes": nodes,
                 }
             )
 
@@ -297,7 +305,17 @@ class ClusterConfBuilder:
             len(entries),
             self.provider,
         )
-        return {"globals": entries}
+        return {
+            "apiVersion": TOPOLOGY_API_VERSION_V1ALPHA1,
+            "kind": CLUSTER_CONFIG_KIND,
+            "metadata": {
+                "name": str(self.env or self.run_id),
+                "run-id": str(self.run_id),
+                "provider": str(self.provider),
+                "env": str(self.env or ""),
+            },
+            "spec": {"ceph-cluster": entries},
+        }
 
     def header(self) -> str:
         """Return the comment header of the generated file."""

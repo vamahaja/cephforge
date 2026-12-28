@@ -10,7 +10,10 @@ from cephforge.core import logger as log
 from cephforge.core.exceptions import ValidationError
 
 CLUSTER_CONF = {
-    "globals": [{"ceph-cluster": {"name": "ceph", "node1": {"role": ["mon"]}}}]
+    "apiVersion": "cephforge.io/v1alpha1",
+    "kind": "Topology",
+    "metadata": {"name": "test"},
+    "spec": {"ceph-cluster": [{"name": "ceph", "nodes": {"node1": {"role": ["mon"]}}}]},
 }
 
 

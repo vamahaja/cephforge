@@ -124,8 +124,10 @@ def _add_vm(api, name, ip, volumes=()):
 CLUSTER = {
     "ceph-cluster": {
         "name": "ceph",
-        "node1": {"role": ["mon", "installer"]},
-        "node2": {"role": ["osd"], "no-of-volumes": 2},
+        "nodes": {
+            "node1": {"role": ["mon", "installer"]},
+            "node2": {"role": ["osd"], "no-of-volumes": 2},
+        },
     }
 }
 

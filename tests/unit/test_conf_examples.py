@@ -70,7 +70,7 @@ def rel(path):
 
 
 def ceph_cluster():
-    return load(TOPOLOGY)["globals"][0]["ceph-cluster"]
+    return load(TOPOLOGY)["spec"]["ceph-cluster"][0]
 
 
 def test_example_files_are_found():
@@ -134,7 +134,7 @@ class TestOcpVirtNamespaces:
         inputs = up.validate_inputs(cli.build_parser().parse_args(argv))
         prepared = config.prepare_run(inputs, tmp_path)
         log.close_handlers()
-        assert len(prepared.topology["globals"]) == 1
+        assert len(prepared.topology["spec"]["ceph-cluster"]) == 1
         assert prepared.os_conf["instance"]["create"]
 
 

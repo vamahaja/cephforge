@@ -175,7 +175,7 @@ class TestBuildSpecs:
         assert specs[0].roles == ["installer", "mon"]
 
     def test_nodes_in_numeric_order(self):
-        cluster = {f"node{n}": {"role": "osd"} for n in (10, 2, 1)}
+        cluster = {"nodes": {f"node{n}": {"role": "osd"} for n in (10, 2, 1)}}
         assert [s.node_key for s in plan.build_specs(cluster, "R", "i")] == [
             "node1",
             "node2",
@@ -183,7 +183,7 @@ class TestBuildSpecs:
         ]
 
     def test_node_without_role_is_pool(self):
-        specs = plan.build_specs({"node1": {}}, "R", "i")
+        specs = plan.build_specs({"nodes": {"node1": {}}}, "R", "i")
         assert specs[0].roles.to_list() == ["pool"]
 
     def test_no_nodes(self):
@@ -192,10 +192,10 @@ class TestBuildSpecs:
 
     def test_node_not_a_mapping(self):
         with pytest.raises(ValidationError, match="node1"):
-            plan.build_specs({"node1": "osd"}, "R", "i")
+            plan.build_specs({"nodes": {"node1": "osd"}}, "R", "i")
 
     def test_disk_size_is_required_with_volumes(self):
-        cluster = {"node1": {"role": "osd", "no-of-volumes": 2}}
+        cluster = {"nodes": {"node1": {"role": "osd", "no-of-volumes": 2}}}
         with pytest.raises(ValidationError, match="disk-size"):
             plan.build_specs(cluster, "R", "i")
 
@@ -206,11 +206,17 @@ class TestBuildSpecs:
         node = {"role": "osd", "no-of-volumes": 1, "disk-size": 10}
         node[key] = value
         with pytest.raises(ValidationError):
-            plan.build_specs({"node1": node}, "R", "i")
+            plan.build_specs({"nodes": {"node1": node}}, "R", "i")
 
     def test_windows_clients_get_no_disks(self):
         cluster = {
-            "node1": {"role": ["win-iscsi-clients"], "no-of-volumes": 2, "disk-size": 5}
+            "nodes": {
+                "node1": {
+                    "role": ["win-iscsi-clients"],
+                    "no-of-volumes": 2,
+                    "disk-size": 5,
+                }
+            }
         }
         assert plan.build_specs(cluster, "R", "i")[0].disk_sizes == []
 

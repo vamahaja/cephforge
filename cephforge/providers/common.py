@@ -61,6 +61,20 @@ def _sanitize_hostname_part(value: str) -> str:
 sanitize_hostname_part = _sanitize_hostname_part
 
 
+def cluster_nodes(ceph_cluster: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Return the ``nodes`` mapping of a ``ceph-cluster`` entry.
+
+    Raises:
+        ValidationError: When ``nodes`` is present and is not a mapping.
+    """
+    nodes = ceph_cluster.get("nodes")
+    if nodes is None:
+        return {}
+    if not isinstance(nodes, Mapping):
+        raise ValidationError("The ceph-cluster 'nodes' section must be a mapping.")
+    return nodes
+
+
 def generate_node_name(
     cluster_name: str,
     instances_name: Optional[str],
@@ -349,6 +363,7 @@ def run_in_batches(
 
 
 __all__: Sequence[str] = [
+    "cluster_nodes",
     "run_in_batches",
     "generate_node_name",
     "sanitize_hostname_part",
