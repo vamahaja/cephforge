@@ -51,15 +51,15 @@ The base configuration file is the first of:
 Without any of them the base configuration is empty. `--credentials <FILE>`
 is optional; its sections are deep-merged over the base configuration and win
 over it. `--config` and `--credentials` are accepted by `provision up`,
-`provision status` and `provision destroy`; `manifest list` accepts
-`--config`. Keep files with secrets out of version control and set their mode
-to 0600.
+`provision status`, `provision destroy` and `provision datasource`;
+`manifest list` accepts `--config`. Keep files with secrets out of version
+control and set their mode to 0600.
 
 ## Tools
 
 | Tool | Purpose |
 | --- | --- |
-| `provision` | Provision and manage Ceph test clusters. |
+| `provision` | Provision and manage Ceph test clusters, and import OCP Virt images as DataSources (`provision datasource`). |
 | `manifest` | Look up Ceph build details. |
 
 Use `uv run cephforge <tool> <command> --help` for all options. Each run writes

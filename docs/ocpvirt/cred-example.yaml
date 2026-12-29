@@ -28,3 +28,8 @@ provider:
     # ssl_ca_cert: "~/ca.crt"
     # Private key used for SSH to cephuser (can be overridden by --ssh-private-key)
     private_key_path: "~/.ssh/id_ed25519"
+
+# Optional, only for `cephforge provision datasource` with an Artifactory
+# --source-url (sent as "Authorization: Bearer <token>"):
+# artifactory:
+#   token: "<artifactory-token>"

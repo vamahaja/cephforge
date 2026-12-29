@@ -14,7 +14,8 @@ the [README](README.md) for details.
   `pyproject.toml`) is handled by `cephforge/cli/__init__.py`, which
   dispatches `cephforge <tool> <command>`.
 - **Code layout (`cephforge/`)**:
-  - `cli/`: CLI tools (`cli/provision/` provisions clusters, `cli/manifest/`
+  - `cli/`: CLI tools (`cli/provision/` provisions clusters and imports OCP
+    Virt images as DataSources with `provision datasource`, `cli/manifest/`
     lists builds).
   - `core/`: Shared foundations (exceptions, logger, SSH, models, configuration).
   - `providers/`: Provider implementations (`providers/<provider>/` and the
@@ -79,6 +80,7 @@ uv run cephforge --help
 uv run cephforge provision up --help
 uv run cephforge provision destroy --help
 uv run cephforge provision status --help
+uv run cephforge provision datasource --help
 uv run cephforge manifest list --help
 ```
 

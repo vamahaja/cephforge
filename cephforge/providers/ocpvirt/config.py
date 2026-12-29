@@ -21,7 +21,7 @@ import binascii
 import ipaddress
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 from urllib.parse import urlsplit
@@ -330,6 +330,24 @@ def _validate_subnet(value: Any) -> str:
         raise ValidationError("Invalid subnet in the ocpvirt configuration.") from exc
 
 
+def artifactory_token(config: Optional[Mapping[str, Any]]) -> str:
+    """Return ``artifactory.token`` of the merged configuration ('' when unset).
+
+    Raises:
+        ValidationError: If the section is not a mapping or the token has an
+            invalid format. The value is never echoed.
+    """
+    section = (config or {}).get("artifactory")
+    if section is None:
+        return ""
+    if not isinstance(section, Mapping):
+        raise ValidationError("The 'artifactory' section must be a mapping.")
+    token = str(section.get("token") or "")
+    if token and not _TOKEN_RE.fullmatch(token):
+        raise ValidationError("token in artifactory has an invalid format.")
+    return token
+
+
 @dataclass(frozen=True)
 class OcpVirtConfig:
     """Resolved credentials and namespace settings of one ocpvirt run.
@@ -424,6 +442,19 @@ class OcpVirtConfig:
             ca_cert_data=ca_cert_data,
             ssl_ca_cert=ssl_ca_cert,
             private_key_path=_expand_path(merged.get("private_key_path")),
+        )
+
+    def with_storage_class(self, storage_class: Optional[str]) -> "OcpVirtConfig":
+        """Return a copy using ``storage_class`` (unchanged when empty).
+
+        Raises:
+            ValidationError: If the name is not a valid Kubernetes name.
+        """
+        if not storage_class:
+            return self
+        return replace(
+            self,
+            storage_class=_text(storage_class, "storage_class", _DNS_SUBDOMAIN_RE),
         )
 
     @classmethod
