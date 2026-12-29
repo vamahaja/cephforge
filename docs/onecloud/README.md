@@ -1,9 +1,9 @@
 # OneCloud (onecloud)
 
-`cephforge provision up --provider onecloud` creates the systems of a cluster topology as
-**OneCloud virtual machines**: all nodes are deployed as one OneCloud cluster
-(`POST /clusters`), waits until every VM runs and has an address and writes a
-cluster-conf.
+`cephforge provision up --provider onecloud` creates the systems of a
+cluster topology as **OneCloud virtual machines**: all nodes are deployed
+as one OneCloud cluster (`POST /clusters`), waits until every VM runs and
+has an address and writes a cluster conf.
 
 ## Configuration overview
 
@@ -20,10 +20,9 @@ section and a node `cloud-data` is not used.
 
 ## Credentials (`provider.onecloud`)
 
-The authentication is the `provider.onecloud` section of the configuration. It
-can be in `~/.cephforge.yaml`, in the file of `--config` / `CEPHFORGE_CONFIG`
-or in the `--credentials` file, which is deep-merged over the others and wins
-(see the [provision guide](../provision/README.md#up)). Copy the
+The authentication is the `provider.onecloud` section of the configuration,
+resolved as described in the
+[configuration guide](../configuration/README.md). Copy the
 [example file](cred-example.yaml), fill in the secrets and keep your copy
 outside the repository.
 
@@ -144,8 +143,9 @@ understands) the tool first logs in once with the system `ssh` client and
 authorizes the public key of the regular key (`<private key>.pub`) for
 `cephuser` and `root`. Afterwards the nodes are reached as `cephuser` and
 `root` with the regular key. The passphrase of the bootstrap key is handed to
-`ssh` through the environment of the child process; it is never written to disk,
-put on a command line or logged. The system `ssh` client is required for this.
+`ssh` through the environment of the child process; it is never written to
+disk, put on a command line or logged. The system `ssh` client is required
+for this.
 
 ## Example run
 
@@ -162,7 +162,8 @@ uv run cephforge provision up \
   --log-dir /path/to/logs
 ```
 
-The 6 node + 2 client topology is the [OneCloud 6-node topology](../../topologies/onecloud/6node-2client-cluster.yaml).
+The 6 node + 2 client topology is the
+[OneCloud 6-node topology](../../topologies/onecloud/6node-2client-cluster.yaml).
 
 `--image <image id>` (a positive number) overrides the image of the OS
 configuration.
@@ -191,3 +192,11 @@ up to 15 minutes until they are gone, then deletes the cluster. A cluster that
 the API does not allow to delete is left in place. `--dry-run` only lists the
 VMs that would be deleted. The credentials file is the one of `provision up`;
 no OS configuration is needed.
+
+## Related
+
+- [Provision](../provision/README.md): the options shared by every provider.
+- [Configuration](../configuration/README.md): the schema and how the
+  files resolve.
+- [OS configurations](../../conf/os/README.md): where the OneCloud
+  deployment values live.

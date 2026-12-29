@@ -1,15 +1,15 @@
 # OCP Virtualization (KubeVirt)
 
 `cephforge provision up --provider ocpvirt` creates the systems of a cluster
-topology on **OpenShift Virtualization**, connects to them over SSH and writes a
-cluster-conf. The VMs are
-created through the Kubernetes API (KubeVirt + CDI); the compute sizing uses
-the cluster **VirtualMachineClusterInstancetype** profiles.
+topology on **OpenShift Virtualization**, connects to them over SSH and
+writes a cluster conf. The VMs are created through the Kubernetes API
+(KubeVirt + CDI); the compute sizing uses the cluster
+**VirtualMachineClusterInstancetype** profiles.
 
 ## Configuration overview
 
-Four inputs are used: the cluster topology, the authentication, the tenant settings and
-the guest image with its cloud-init:
+Four inputs are used: the cluster topology, the authentication, the tenant
+settings and the guest image with its cloud-init:
 
 | Input | Purpose |
 | --- | --- |
@@ -24,10 +24,9 @@ The value of `ocpvirt_namespace` must match the name of a
 
 ## Credentials (`provider.ocpvirt`)
 
-The authentication is the `provider.ocpvirt` section of the configuration. It
-can be in `~/.cephforge.yaml`, in the file of `--config` / `CEPHFORGE_CONFIG`
-or in the `--credentials` file, which is deep-merged over the others and wins
-(see the [provision guide](../provision/README.md#up)). Copy the
+The authentication is the `provider.ocpvirt` section of the configuration,
+resolved as described in the
+[configuration guide](../configuration/README.md). Copy the
 [example file](cred-example.yaml), fill in the secrets and keep your copy
 outside the repository.
 
@@ -121,12 +120,14 @@ uv run cephforge provision datasource \
 
 What the command does:
 
-1. Computes the PVC size from the image (the virtual size in the qcow2 header,
-   the `Content-Length` of an ISO) plus the CDI overhead, rounded up to whole `Gi`.
+1. Computes the PVC size from the image (the virtual size in the qcow2
+   header, the `Content-Length` of an ISO) plus the CDI overhead, rounded
+   up to whole `Gi`.
 2. For an Artifactory URL creates a temporary Secret with the header
-   `Authorization: Bearer <artifactory.token>` (used as CDI `secretExtraHeaders`).
-3. Creates a temporary `DataVolume` (`contentType: kubevirt`, for both QCOW2 and
-   ISO) and waits until it is `Succeeded`.
+   `Authorization: Bearer <artifactory.token>` (used as CDI
+   `secretExtraHeaders`).
+3. Creates a temporary `DataVolume` (`contentType: kubevirt`, for both
+   QCOW2 and ISO) and waits until it is `Succeeded`.
 4. Creates a `VolumeSnapshot` named `--name` and waits until it is ready.
 5. Creates the `DataSource` named `--name` that references the snapshot.
 6. Deletes the temporary `DataVolume`, PVC and Secret, also when a step fails.
@@ -270,8 +271,8 @@ Get from the cluster or tenant admin:
 - the `storage_class` for the PVCs (e.g. `rh-restricted-nfs`)
 - the Multus `network` name (e.g. `ceph-public`)
 
-Create a namespace config named after your tenant (copy an existing RDU3 one and
-edit it).
+Create a namespace config named after your tenant (copy an existing RDU3
+one and edit it).
 
 ### 4. Datasource URLs
 
@@ -313,6 +314,20 @@ print("datasources:", cfg.datasources)
 EOF
 ```
 
+## Custom config keys (`-c key=value`)
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `ocpvirt_namespace` | (required) | Name of a [namespace config](#namespace-config) |
+| `ocpvirt_profile` | `o1.large` | VirtualMachineClusterInstancetype name (omit it when using custom CPU/memory) |
+| `ocpvirt_cpu` | (none) | vCPU cores for the inline sizing; needs `ocpvirt_memory` |
+| `ocpvirt_memory` | (none) | Memory quantity (e.g. `16Gi`); needs `ocpvirt_cpu` |
+| `ocpvirt_secure_boot` | `true` | EFI Secure Boot |
+| `pvc_batch_size` | `3` | Data DataVolumes created per batch |
+| `vm_batch_size` | `1` | VirtualMachines created per batch |
+| `storage_class` | (namespace config) | Storage class of [`provision datasource`](#importing-images-as-datasources) |
+| `use_ipv6` | `false` | Record and connect to the IPv6 address of the nodes, see the [provision guide](../provision/README.md#up) |
+
 ## Example run
 
 ```bash
@@ -330,17 +345,8 @@ uv run cephforge provision up \
   --log-dir /path/to/logs
 ```
 
-### Custom config keys
-
-| Key | Default | Description |
-| --- | --- | --- |
-| `ocpvirt_namespace` | (required) | Name of a [namespace config](#namespace-config) |
-| `ocpvirt_profile` | `o1.large` | VirtualMachineClusterInstancetype name (omit it when using custom CPU/memory) |
-| `ocpvirt_cpu` | (none) | vCPU cores for the inline sizing; needs `ocpvirt_memory` |
-| `ocpvirt_memory` | (none) | Memory quantity (e.g. `16Gi`); needs `ocpvirt_cpu` |
-| `ocpvirt_secure_boot` | `true` | EFI Secure Boot |
-| `pvc_batch_size` | `3` | Data DataVolumes created per batch |
-| `vm_batch_size` | `1` | VirtualMachines created per batch |
+The same options deploy Ceph in one run with
+[`cephforge cluster deploy`](../cluster/README.md).
 
 ## Failed runs
 
@@ -359,3 +365,11 @@ DataVolumes whose names start with the `--env` prefix.
 | [RDU3 Ceph Perf](../../conf/providers/ocpvirt/rdu3_ceph_perf.yaml) | `rdu3_ceph_perf` |
 | [RDU3 Ceph Sys Test](../../conf/providers/ocpvirt/rdu3_ceph_sys_test.yaml) | `rdu3_ceph_sys_test` |
 | [RDU3 Ceph Teuthology](../../conf/providers/ocpvirt/rdu3_ceph_teuthology.yaml) | `rdu3_ceph_teuthology` |
+
+## Related
+
+- [Provision](../provision/README.md): the options shared by every provider.
+- [Configuration](../configuration/README.md): the schema and how the
+  files resolve.
+- [Provider configurations](../../conf/providers/README.md): the namespace
+  configs.

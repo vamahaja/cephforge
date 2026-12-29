@@ -1,13 +1,13 @@
 # IBM Cloud VPC (ibmc)
 
-`cephforge provision up --provider ibmc` creates the systems of a cluster topology as
-**IBM Cloud VPC virtual server instances**, registers their DNS A and PTR
-records in IBM Cloud DNS Services and writes a cluster-conf.
+`cephforge provision up --provider ibmc` creates the systems of a cluster
+topology as **IBM Cloud VPC virtual server instances**, registers their DNS
+A and PTR records in IBM Cloud DNS Services and writes a cluster conf.
 
 ## Configuration overview
 
-Four inputs are used: the cluster topology, the authentication, the VPC platform and the
-guest image with its cloud-init:
+Four inputs are used: the cluster topology, the authentication, the VPC
+platform and the guest image with its cloud-init:
 
 | Input | Purpose |
 | --- | --- |
@@ -23,10 +23,9 @@ the same value of the `provider.ibmc` section.
 
 ## Credentials (`provider.ibmc`)
 
-The authentication is the `provider.ibmc` section of the configuration. It
-can be in `~/.cephforge.yaml`, in the file of `--config` / `CEPHFORGE_CONFIG`
-or in the `--credentials` file, which is deep-merged over the others and wins
-(see the [provision guide](../provision/README.md#up)). Copy the
+The authentication is the `provider.ibmc` section of the configuration,
+resolved as described in the
+[configuration guide](../configuration/README.md). Copy the
 [example file](cred-example.yaml), fill in the secrets and keep your copy
 outside the repository.
 
@@ -61,8 +60,9 @@ missing key, never its value.
 
 ## Platform file
 
-One YAML file per VPC, named `<name>.yaml`, that describes the VPC; select it with `-c ibmc_vpc=<name>`; the name may contain
-letters, digits, `_` and `-`. The files of the test VPCs are in
+One YAML file per VPC, named `<name>.yaml`, that describes the VPC; select
+it with `-c ibmc_vpc=<name>`; the name may contain letters, digits, `_` and
+`-`. The files of the test VPCs are in
 [provider configurations](../../conf/providers/README.md).
 
 | Key | Required | Description |
@@ -96,8 +96,8 @@ instance:
     ...
 ```
 
-- `image-name` is required, here or in the cluster topology. It is the name of a VPC
-  image.
+- `image-name` is required, here or in the cluster topology. It is the name
+  of a VPC image.
 - `private_key`, `group_access` (security group) and `profile` are required,
   here or in the platform file (`private_key`, `security_group`, `profile`).
 - `network_name` (subnet) is required when the platform file has no subnet for
@@ -209,6 +209,14 @@ uv run cephforge provision up \
 ## Failed runs
 
 The systems that were created are **not** deleted when a run fails or is
-interrupted. Their id, hostname and IP are printed on stderr; remove them in the
-IBM Cloud console or with `ibmcloud is instance-delete`, and delete their DNS
-records.
+interrupted. Their id, hostname and IP are printed on stderr; remove them
+in the IBM Cloud console or with `ibmcloud is instance-delete`, and delete
+their DNS records.
+
+## Related
+
+- [Provision](../provision/README.md): the options shared by every provider.
+- [Configuration](../configuration/README.md): the schema and how the
+  files resolve.
+- [Provider configurations](../../conf/providers/README.md): the VPC
+  platform files.

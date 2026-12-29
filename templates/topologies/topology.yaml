@@ -1,0 +1,89 @@
+---
+# Template for a cluster topology. Copy to
+# topologies/<component>/<name>.yaml, edit it and delete what you do not
+# need. Read templates/topologies/README.md first.
+#
+# As shipped this file is a valid single-cluster topology; every optional
+# key is commented out. A topology is build- and platform-agnostic: no
+# flavor, release, repository, image, registry, OS, network address or
+# password belongs here.
+
+apiVersion: cephforge.io/v1alpha1
+kind: Topology
+
+metadata:
+  # Required. Usually the file name without .yaml.
+  name: example
+  # Optional.
+  description: >-
+    One or two lines: what this topology is for and what it covers.
+  # Optional. Free key/value strings.
+  labels:
+    component: minimal
+    # tier: smoke
+  # annotations:
+  #   owner: ceph-qe
+  # Optional. The providers the topology is known to work on; a run with
+  # another --provider is rejected. Leave it out to allow every provider.
+  providers:
+    - ibmc
+    - ocpvirt
+    - onecloud
+
+spec:
+  # Optional.
+  # defaults:
+  #   ttl-hours: 8          # positive integer
+  #   tags:
+  #     managed-by: cephforge
+
+  # Required, non-empty. One entry per cluster; a multisite topology has
+  # several, each with a unique name.
+  ceph-cluster:
+    - name: ceph
+      # labels:
+      #   cluster: single
+
+      # Optional. Defaults of the cluster for `cephforge cluster deploy`.
+      # ceph:
+      #   # Free-form keys, recorded for the deployment:
+      #   deployment-tool: cephadm
+      #   osd-spec: explicit-devices
+      #   # Allowlisted keys only; anything else is rejected:
+      #   bootstrap:
+      #     installer: node1              # node key; must be the mon-ip node
+      #     mon-ip: node1                 # node key
+      #     ssl-dashboard-port: 8443
+      #     initial-dashboard-user: admin
+      #     # fsid: 00000000-0000-0000-0000-000000000000
+      #     # skip-dashboard: false
+      #     # skip-monitoring-stack: false
+      #     # orphan-initial-daemons: false
+      #     config:                       # cephadm bootstrap --config
+      #       global:
+      #         osd_pool_default_size: 2
+      #   # `ceph config set` after the bootstrap:
+      #   config:
+      #     - {who: global, name: mon_allow_pool_delete, value: true}
+
+      # Required, non-empty. Keys must be node1, node2, ... and an
+      # explicit `id` must equal its key.
+      nodes:
+        node1:
+          role: [_admin, installer, mon, mgr]
+        node2:
+          role: [mon, mgr, osd]
+          no-of-volumes: 3   # extra data disks, 0-32
+          disk-size: 20      # GB per disk, required with volumes
+        node3:
+          role: [mon, osd]
+          no-of-volumes: 3
+          disk-size: 20
+        node4:
+          role: [client]
+          # Provider-specific node keys, see the provider guides:
+          # location: zone-1        # ibmc: datacenter or zone alias
+          # flavor: bx2-2x8         # ibmc: instance profile
+          # image-name: <image>     # ibmc, ocpvirt: image of this node
+          # cloud-data: |           # ibmc, ocpvirt: cloud-init of this node
+          #   #cloud-config

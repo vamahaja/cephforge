@@ -81,7 +81,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         "--config",
         metavar="FILE",
         help="Manifest tool configuration: manifest repository and its "
-        f"authentication (default: {DEFAULT_CONFIG_FILE} if it exists).",
+        f"authentication (default: $CEPHFORGE_CONFIG or {DEFAULT_CONFIG_FILE} "
+        "if it exists).",
     )
     parser.add_argument(
         "--log-level",

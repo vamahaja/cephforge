@@ -53,7 +53,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     build.add_argument(
         "--datacenter",
         metavar="NAME",
-        help="Datacenter that selects the closest registry of the build.",
+        help="Datacenter whose repository of the build is used (default: default).",
     )
     build.add_argument(
         "--ceph-repo-url",

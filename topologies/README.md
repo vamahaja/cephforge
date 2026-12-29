@@ -1,12 +1,15 @@
 # Cluster topologies
 
-Cluster topology configurations used for testing, passed to `cephforge provision up` with
-`--topology`:
+Cluster topology configurations used for testing, passed to
+`cephforge provision up` and `cephforge cluster deploy` with `--topology`:
 
 ```
 uv run cephforge provision up --topology topologies/<component>/<file>.yaml \
   --provider <ibmc|ocpvirt|onecloud> --output-cluster-conf <cluster-conf.yaml>
 ```
+
+`cephforge cluster deploy` takes the same option and additionally reads the
+`ceph.bootstrap` and `ceph.config` sections described below.
 
 ## Layout
 
@@ -76,10 +79,14 @@ spec:
 - `spec.ceph-cluster` is a non-empty list of cluster mappings. A multisite
   setup has more than one entry, one per site, each with a unique `name`;
   node ids only need to be unique within a site.
+- `vm-conf` (optional, per cluster) is the path of an OS configuration used
+  for the nodes of that cluster instead of `--os-conf`. `--image` and the
+  SSH public key are applied to it as well.
 - Nodes are defined under `nodes` as `nodeN` keys (`node1`, `node2`, ...).
 - `role` is a string or a list of strings.
 - `no-of-volumes` and `disk-size` add data disks to a node.
-- Images are not part of a cluster definition; they are configured separately in OS configurations.
+- Images are not part of a cluster definition; they are configured
+  separately in OS configurations.
 - `ceph.bootstrap` (optional) holds the bootstrap options of `cephforge cluster
   deploy` for the cluster: `installer` (node key; default: the node with the
   `installer` role, else the first `mon`), `mon-ip` (node key; the address of
@@ -108,10 +115,13 @@ spec:
 | --- | --- | --- |
 | [`minimal/4node-3mon-2osd-1client.yaml`](minimal/4node-3mon-2osd-1client.yaml) | 4 | node1 `_admin`, `installer`, `mon`, `mgr`; node2 `mon`, `mgr`, `osd` (3 x 20 GB); node3 `mon`, `osd` (3 x 20 GB); node4 `client` |
 | [`multisite/2x4node-3mon-2osd-1rgw.yaml`](multisite/2x4node-3mon-2osd-1rgw.yaml) | 2 sites x 4 | Sites `ceph-pri` and `ceph-sec`, each: node1 `_admin`, `installer`, `mon`, `mgr`; node2 `mon`, `mgr`, `osd` (3 x 20 GB); node3 `mon`, `osd` (3 x 20 GB); node4 `rgw` |
-| [`onecloud/6node-2client-cluster.yaml`](onecloud/6node-2client-cluster.yaml) | 8 | node1 `_admin`, `installer`, `mon`, `mgr`, monitoring (`alertmanager`, `grafana`, `prometheus`); node2 `mon`, `mgr`, `mds`, `nfs`, `rgw`; node3 `mon`, `mgr`, `mds`, `rgw`; node4 `mon`, `mds`, `rgw`; node5 `mds`, `rgw`; node6 `mds`, `nfs`, `rgw`; node7, node8 `client`. No data disks (OSDs use all available devices) |
+| [`onecloud/6node-2client-cluster.yaml`](onecloud/6node-2client-cluster.yaml) | 8 | node1 `_admin`, `installer`, `mon`, `mgr`, `alertmanager`, `grafana`, `prometheus`; node2 `mon`, `mgr`, `mds`, `nfs`, `rgw`, `alertmanager`; node3 `mon`, `mgr`, `mds`, `rgw`; node4 `mon`, `mds`, `rgw`; node5 `mds`, `rgw`; node6 `mds`, `nfs`, `rgw`; node7, node8 `client`. Nodes 1-6 also `node-exporter` and `crash`. No `osd` role and no data disks |
 
 ## Adding a cluster
 
+- Start from [`templates/topologies/topology.yaml`](../templates/topologies/topology.yaml)
+  and work through its
+  [checklist](../templates/topologies/README.md#checklist-for-a-new-topology).
 - Put the file in the directory of its component, creating a new directory
   (and a row in the layout table) for a new component.
 - Name the file after its topology, e.g. `4node-3mon-2osd-1client.yaml`.
