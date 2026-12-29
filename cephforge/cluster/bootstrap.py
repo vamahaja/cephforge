@@ -116,14 +116,23 @@ def _run(
     cmd: str,
     what: str,
     timeout: float = COMMAND_TIMEOUT,
+    log_output: bool = True,
 ) -> str:
-    """Run ``cmd`` as root; fail with a message without command or output."""
+    """Run ``cmd`` as root; fail with a message without command or output.
+
+    The output of a failed command is logged at debug level unless
+    ``log_output`` is False. Pass False when the command or its output can hold
+    a secret (registry login, bootstrap, keyring): output cannot be reliably
+    redacted, for example ``cephadm bootstrap`` prints a generated dashboard
+    password.
+    """
     out, err, status = node.exec_command(
         cmd, timeout=timeout, check_ec=False, as_root=True
     )
     if status != 0:
-        tail = "\n".join((err or out).strip().splitlines()[-20:])
-        log.debug("%s failed on node %s: %s", what, node.id, tail)
+        if log_output:
+            tail = "\n".join((err or out).strip().splitlines()[-20:])
+            log.debug("%s failed on node %s: %s", what, node.id, tail)
         raise NodeError(
             f"{what} failed on node {node.id} with exit status {status}; see the "
             "log file (--log-level debug) for the output."
@@ -173,7 +182,7 @@ def login_registries(
     cmd = build_registry_login_command(host, *creds)
 
     def login(node: ClusterNode) -> None:
-        _run(node, cmd, f"Registry login to {host}")
+        _run(node, cmd, f"Registry login to {host}", log_output=False)
 
     run_on_nodes(list(cluster), login, "Registry login")
 
@@ -237,7 +246,13 @@ def run_bootstrap(
         options, build, options.mon_ip_node.ip_address, config_file
     )
     try:
-        _run(installer, cmd, "cephadm bootstrap", timeout=BOOTSTRAP_TIMEOUT)
+        _run(
+            installer,
+            cmd,
+            "cephadm bootstrap",
+            timeout=BOOTSTRAP_TIMEOUT,
+            log_output=False,
+        )
     finally:
         if config_file:
             installer.exec_command(
@@ -275,7 +290,11 @@ def copy_ceph_files(cluster: Cluster, installer: ClusterNode) -> None:
         (CEPH_PUB, "644"),
     )
     contents = [
-        (path, mode, _run(installer, f"cat {path}", f"Reading {path}"))
+        (
+            path,
+            mode,
+            _run(installer, f"cat {path}", f"Reading {path}", log_output=False),
+        )
         for path, mode in files
     ]
     cmd = f"mkdir -p {CEPH_DIR} && " + " && ".join(

@@ -13,7 +13,8 @@ from urllib.parse import urlsplit
 from cephforge.core.config import IMAGE_REF_RE
 from cephforge.core.exceptions import ValidationError
 from cephforge.core.logger import get_logger
-from cephforge.manifest import BuildRecord, list_builds, load_config
+from cephforge.manifest import BuildRecord, list_builds
+from cephforge.manifest.config import parse_config
 from cephforge.manifest.models import FLAVORS
 
 log = get_logger("build")
@@ -74,7 +75,13 @@ def validate_repo_url(value: str, option: str = "--ceph-repo-url") -> str:
     Raises:
         ValidationError: Otherwise; the value is not echoed.
     """
-    parts = urlsplit(value)
+    error = ValidationError(
+        f"{option} must be an https URL without credentials, a query or a fragment."
+    )
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        raise error from None
     if (
         parts.scheme != "https"
         or not parts.hostname
@@ -84,9 +91,7 @@ def validate_repo_url(value: str, option: str = "--ceph-repo-url") -> str:
         or parts.fragment
         or any(char.isspace() or ord(char) < 32 for char in value)
     ):
-        raise ValidationError(
-            f"{option} must be an https URL without credentials, a query or a fragment."
-        )
+        raise error
     return value
 
 
@@ -162,7 +167,7 @@ def _select_record(
 def resolve_build(
     inputs: BuildInputs,
     os_key: str,
-    config_path: Optional[Any] = None,
+    config: Optional[Mapping[str, Any]] = None,
     session: Optional[Any] = None,
 ) -> ResolvedBuild:
     """Resolve the repository URL and the Ceph base image of the build.
@@ -170,7 +175,8 @@ def resolve_build(
     Args:
         inputs: The validated build options.
         os_key: OS key of ``--os-conf``, e.g. ``rhel-9``.
-        config_path: ``--config`` file (manifest repository and token).
+        config: The merged ``--config`` and ``--credentials`` settings (the
+            ``manifest`` section holds the repository, ref and token).
         session: HTTP session of the manifest client (tests).
 
     Raises:
@@ -187,14 +193,16 @@ def resolve_build(
             ceph_base_image=inputs.ceph_base_image,
         )
 
-    config = load_config(config_path)
+    # An explicit repository URL replaces the repository of the record, so the
+    # OS and datacenter must not select records by their repositories.
+    by_repository = inputs.ceph_repo_url is None
     result = list_builds(
-        config,
+        parse_config(config or {}),
         inputs.flavor,
         release=inputs.release,
         build=inputs.build,
-        os_name=os_key,
-        datacenter=inputs.datacenter,
+        os_name=os_key if by_repository else None,
+        datacenter=inputs.datacenter if by_repository else None,
         session=session,
     )
     record = _select_record(result.records, inputs, os_key)

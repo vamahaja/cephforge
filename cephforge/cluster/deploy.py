@@ -145,10 +145,10 @@ class ClusterDeployer:
             if not options.skip_dashboard:
                 port = options.ssl_dashboard_port or DEFAULT_DASHBOARD_PORT
                 user = options.initial_dashboard_user or DEFAULT_DASHBOARD_USER
-                print(
-                    f"    Dashboard     : https://{options.mon_ip_node.ip_address}:"
-                    f"{port} (user {user})"
-                )
+                address = options.mon_ip_node.ip_address
+                if ":" in address:
+                    address = f"[{address}]"
+                print(f"    Dashboard     : https://{address}:{port} (user {user})")
         print(f"\nRun id        : {self.run_id}")
         print(f"Cluster conf  : {self.inputs.output_cluster_conf}")
         print(f"Run directory : {self.run_dir}")

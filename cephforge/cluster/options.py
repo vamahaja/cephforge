@@ -101,6 +101,15 @@ def _parse_uuid(value: str, option: str) -> str:
         raise ValidationError(f"{option} must be a UUID.") from None
 
 
+def _valid_registry_host(value: str) -> bool:
+    """Return True for ``host`` or ``host:port`` with a port of 1 to 65535."""
+    match = _REGISTRY_HOST_RE.match(value)
+    if not match:
+        return False
+    port = match.group(1)
+    return port is None or 1 <= int(port[1:]) <= 65535
+
+
 def _parse_cidr(value: str, option: str) -> str:
     try:
         return str(ipaddress.ip_network(value, strict=False))
@@ -236,8 +245,11 @@ def parse_custom_options(
         )
 
     registry = custom_config.get("bootstrap_registry")
-    if registry is not None and not _REGISTRY_HOST_RE.match(registry):
-        raise ValidationError("-c bootstrap_registry must be a registry host name.")
+    if registry is not None and not _valid_registry_host(registry):
+        raise ValidationError(
+            "-c bootstrap_registry must be a registry host name with an "
+            "optional port from 1 to 65535."
+        )
 
     return CustomOptions(
         skip_dashboard=flag("skip_dashboard"),
@@ -253,13 +265,21 @@ def parse_custom_options(
     )
 
 
+def _node_roles(node: Any) -> set[str]:
+    """Return the roles of a topology node mapping as a set."""
+    role = node.get("role") if isinstance(node, Mapping) else None
+    return {role} if isinstance(role, str) else set(role or [])
+
+
 def check_topology_for_deploy(entries: Iterable[Mapping[str, Any]]) -> None:
     """Fail before anything is created when a cluster cannot be bootstrapped.
 
     Raises:
-        ValidationError: When ``deployment-tool`` is not ``cephadm`` or a
+        ValidationError: When ``deployment-tool`` is not ``cephadm``, a
             cluster has no installer node (``ceph.bootstrap.installer`` or a
-            node with the role ``installer`` or ``mon``).
+            node with the role ``installer`` or ``mon``), or ``mon-ip`` names
+            another node than the installer: ``cephadm bootstrap`` runs on the
+            installer and its first monitor can only use that node's address.
     """
     for entry in entries:
         name = entry.get("name", "ceph")
@@ -270,17 +290,34 @@ def check_topology_for_deploy(entries: Iterable[Mapping[str, Any]]) -> None:
                 f"Cluster {name}: cluster deploy supports only the cephadm "
                 "deployment tool."
             )
-        if (ceph.get("bootstrap") or {}).get("installer"):
-            continue
-        roles: set[str] = set()
-        for node in (entry.get("nodes") or {}).values():
-            role = node.get("role") if isinstance(node, Mapping) else None
-            roles.update([role] if isinstance(role, str) else role or [])
-        if not roles & {INSTALLER_ROLE, MON_ROLE}:
+        bootstrap = ceph.get("bootstrap") or {}
+        installer = bootstrap.get("installer")
+        if not installer:
+            nodes = entry.get("nodes") or {}
+            for role in (INSTALLER_ROLE, MON_ROLE):
+                installer = next(
+                    (key for key, node in nodes.items() if role in _node_roles(node)),
+                    None,
+                )
+                if installer:
+                    break
+        if not installer:
             raise ValidationError(
                 f"Cluster {name} has no node with the role installer or mon to "
                 "bootstrap Ceph on."
             )
+        mon_ip = bootstrap.get("mon-ip")
+        if mon_ip and mon_ip != installer:
+            raise ValidationError(
+                f"Cluster {name}: ceph.bootstrap.mon-ip ({mon_ip}) must be the "
+                f"installer node ({installer}); cephadm bootstrap runs there."
+            )
+
+
+def _topology_fsid(bootstrap: Mapping[str, Any]) -> Optional[str]:
+    """Return the topology fsid in the canonical form of ``ceph fsid``."""
+    fsid = bootstrap.get("fsid")
+    return None if fsid is None else _parse_uuid(fsid, "ceph.bootstrap.fsid")
 
 
 def bootstrap_options(
@@ -326,7 +363,7 @@ def bootstrap_options(
     return BootstrapOptions(
         installer=installer,
         mon_ip_node=mon_ip_node,
-        fsid=pick(custom.fsid, "fsid"),
+        fsid=custom.fsid or _topology_fsid(bootstrap),
         skip_dashboard=bool(pick(custom.skip_dashboard, "skip-dashboard", False)),
         skip_monitoring_stack=bool(
             pick(custom.skip_monitoring_stack, "skip-monitoring-stack", False)

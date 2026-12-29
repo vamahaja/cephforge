@@ -59,6 +59,8 @@ class TestParseCustomOptions:
             ("initial_dashboard_password", "x" * 257),
             ("cluster_network", "10.0.0.0/99"),
             ("bootstrap_registry", "bad host"),
+            ("bootstrap_registry", "registry.invalid:0"),
+            ("bootstrap_registry", "registry.invalid:99999"),
             ("grafana_image", "img; rm"),
         ],
     )
@@ -99,6 +101,28 @@ class TestCheckTopology:
             o.check_topology_for_deploy(
                 [self.entry(ceph={"deployment-tool": "ansible"})]
             )
+
+    @pytest.mark.parametrize(
+        "bootstrap",
+        [
+            {"installer": "node1", "mon-ip": "node2"},
+            {"mon-ip": "node2"},
+        ],
+    )
+    def test_mon_ip_must_be_the_installer(self, bootstrap):
+        entry = self.entry(
+            nodes={"node1": {"role": ["installer"]}, "node2": {"role": ["mon"]}},
+            ceph={"bootstrap": bootstrap},
+        )
+        with pytest.raises(ValidationError, match="mon-ip"):
+            o.check_topology_for_deploy([entry])
+
+    def test_mon_ip_may_name_the_default_installer(self):
+        entry = self.entry(
+            nodes={"node1": {"role": ["mon"]}, "node2": {"role": ["installer"]}},
+            ceph={"bootstrap": {"mon-ip": "node2"}},
+        )
+        o.check_topology_for_deploy([entry])
 
     def test_no_installer_or_mon(self):
         with pytest.raises(ValidationError, match="no node with the role"):
@@ -141,7 +165,7 @@ class TestBootstrapOptions:
             "ceph": {
                 "bootstrap": {
                     "installer": "node2",
-                    "mon-ip": "node3",
+                    "mon-ip": "node2",
                     "skip-monitoring-stack": True,
                     "ssl-dashboard-port": 9000,
                     "initial-dashboard-user": "qe",
@@ -154,7 +178,7 @@ class TestBootstrapOptions:
             }
         }
         opts = o.bootstrap_options(make_cluster(), entry, o.CustomOptions())
-        assert opts.installer.id == "node2" and opts.mon_ip_node.id == "node3"
+        assert opts.installer.id == "node2" and opts.mon_ip_node.id == "node2"
         assert opts.skip_monitoring_stack is True
         assert opts.ssl_dashboard_port == 9000
         assert opts.initial_dashboard_user == "qe"
@@ -163,6 +187,15 @@ class TestBootstrapOptions:
             "global": {"osd_pool_default_size": "2", "flag": "true"}
         }
         assert opts.settings == (o.CephSetting("mon", "mon_allow_pool_delete", "true"),)
+
+    @pytest.mark.parametrize(
+        "fsid",
+        [FSID.upper(), FSID.replace("-", ""), "{" + FSID + "}"],
+    )
+    def test_topology_fsid_is_normalized(self, fsid):
+        entry = {"ceph": {"bootstrap": {"fsid": fsid}}}
+        opts = o.bootstrap_options(make_cluster(), entry, o.CustomOptions())
+        assert opts.fsid == FSID
 
     def test_custom_values_win_over_the_topology(self):
         entry = {

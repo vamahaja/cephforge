@@ -85,7 +85,7 @@ def run(args: argparse.Namespace) -> int:
         entries = cluster_entries(prepared.topology)
         custom = parse_custom_options(inputs.custom_config, len(entries))
         check_topology_for_deploy(entries)
-        build = resolve_build(captured[0], os_key, inputs.config)
+        build = resolve_build(captured[0], os_key, prepared.credentials)
         return ClusterDeployer(
             inputs,
             prepared,

@@ -56,7 +56,9 @@ run id, the environment, the cluster-conf and the log file. Use
 `--release` and `--build` are required unless both `--ceph-repo-url` and
 `--ceph-base-image` are given; then the manifest is not read. The manifest
 record is selected with the flavor, the release, the build and the OS of
-`--os-conf`. Exactly one record must match; with none or several the run ends
+`--os-conf`; with `--ceph-repo-url` the OS and datacenter do not select the
+record, as the repository is given. The manifest repository, ref and token come
+from the merged `--config` and `--credentials`. Exactly one record must match; with none or several the run ends
 with exit code 2 and lists the `release/build` values found (see
 `cephforge manifest list`). The other images of the record are applied with
 `ceph config set mgr mgr/cephadm/container_image_<service>`, except for

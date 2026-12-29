@@ -6,6 +6,7 @@ import yaml
 from cephforge import cli
 from cephforge.cli import exit_codes
 from cephforge.cli.cluster import deploy as cmd
+from cephforge.cluster.build import ResolvedBuild
 from cephforge.core import logger as log
 from cephforge.core.exceptions import ValidationError
 
@@ -151,6 +152,54 @@ class TestRun:
         argv += ["--release", "9.1", "--build", "latest"]
         assert cli.main(argv) == exit_codes.EXIT_USAGE
         assert "9.1/nightly" in capsys.readouterr().err
+        assert FakeDeployer.instances == []
+
+    def test_manifest_settings_of_the_credentials_file_are_used(
+        self, argv, tmp_path, monkeypatch
+    ):
+        (tmp_path / "cred.yaml").write_text(
+            yaml.safe_dump({"manifest": {"ref": "from-credentials"}})
+        )
+        seen = []
+
+        def fake_resolve(inputs, os_key, config=None, session=None):
+            seen.append(config)
+            return ResolvedBuild(
+                flavor="redhat",
+                release="9.1",
+                ceph_repo_url=REPO,
+                ceph_base_image=IMAGE,
+            )
+
+        monkeypatch.setattr(cmd, "resolve_build", fake_resolve)
+        argv += ["--release", "9.1", "--build", "latest"]
+        assert cli.main(argv) == 0
+        assert seen[0]["manifest"] == {"ref": "from-credentials"}
+
+    def test_malformed_repository_url_is_a_usage_error(self, argv):
+        argv += [
+            "--ceph-repo-url",
+            "https://[repo.invalid/x",
+            "--ceph-base-image",
+            IMAGE,
+        ]
+        assert cli.main(argv) == exit_codes.EXIT_USAGE
+        assert FakeDeployer.instances == []
+
+    def test_mon_ip_other_than_the_installer_is_refused(self, argv, tmp_path):
+        topology = dict(TOPOLOGY)
+        topology["spec"] = {
+            "ceph-cluster": [
+                {
+                    "name": "ceph",
+                    "ceph": {"bootstrap": {"installer": "node1", "mon-ip": "node2"}},
+                    "nodes": {"node1": {"role": ["mon"]}, "node2": {"role": ["mon"]}},
+                }
+            ]
+        }
+        (tmp_path / "topology.yaml").write_text(yaml.safe_dump(topology))
+        argv += ["--ceph-repo-url", REPO, "--ceph-base-image", IMAGE]
+        assert cli.main(argv) == exit_codes.EXIT_USAGE
         assert FakeDeployer.instances == []
 
     def test_topology_without_installer_is_refused(self, argv, tmp_path):

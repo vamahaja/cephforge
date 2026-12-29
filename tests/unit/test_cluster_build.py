@@ -42,13 +42,17 @@ def record(build="nightly", **kw):
 @pytest.fixture
 def manifest(monkeypatch):
     """Serve the records of ``manifest.records``; remember the filters."""
-    state = SimpleNamespace(records=[record()], calls=[])
+    state = SimpleNamespace(records=[record()], calls=[], configs=[])
 
     def fake_list_builds(config, flavor, **kwargs):
         state.calls.append((flavor, kwargs))
         return BuildList(records=state.records, missing_releases=[])
 
-    monkeypatch.setattr(b, "load_config", lambda path: "config")
+    def fake_parse_config(data):
+        state.configs.append(data)
+        return "config"
+
+    monkeypatch.setattr(b, "parse_config", fake_parse_config)
     monkeypatch.setattr(b, "list_builds", fake_list_builds)
     return state
 
@@ -92,6 +96,7 @@ class TestBuildInputs:
             "https://user:pw@repo.invalid/x",
             "https://repo.invalid/x?token=1",
             "https://repo.invalid/x y",
+            "https://[repo.invalid/x",
             "repo.invalid/x",
         ],
     )
@@ -135,6 +140,21 @@ class TestResolveBuild:
         resolved = b.resolve_build(inputs, "rhel-9")
         assert resolved.ceph_base_image == "other.invalid/ceph:2"
         assert resolved.ceph_repo_url == REPO
+
+    def test_manifest_settings_come_from_the_merged_configuration(self, manifest):
+        merged = {"manifest": {"ref": "other"}}
+        b.resolve_build(b.build_inputs_from_args(args()), "rhel-9", merged)
+        assert manifest.configs == [merged]
+
+    def test_repo_override_does_not_filter_by_repository(self, manifest):
+        inputs = b.build_inputs_from_args(
+            args(ceph_repo_url="https://other.invalid/repo", datacenter="dc9")
+        )
+        resolved = b.resolve_build(inputs, "rhel-9")
+        _, kwargs = manifest.calls[0]
+        assert kwargs["os_name"] is None and kwargs["datacenter"] is None
+        assert resolved.ceph_repo_url == "https://other.invalid/repo"
+        assert resolved.ceph_base_image == IMAGE
 
     def test_released_builds_use_the_default_images(self, manifest):
         manifest.records = [record(build="released")]

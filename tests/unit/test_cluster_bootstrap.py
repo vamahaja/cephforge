@@ -210,6 +210,26 @@ class TestSteps:
             bs.login_registries(cluster, build(), options(cluster), config)
         assert SECRET not in str(exc.value)
 
+    def test_failed_secret_bearing_commands_do_not_log_their_output(self, ex, caplog):
+        cluster = make_cluster()
+        ex.handlers.insert(
+            0,
+            lambda node, cmd: (
+                ("", "denied " + SECRET, 1)
+                if "podman login" in cmd or cmd.startswith("cephadm")
+                else None
+            ),
+        )
+        config = {
+            "registries": {"registry.invalid": {"username": "u", "password": SECRET}}
+        }
+        caplog.set_level("DEBUG")
+        with pytest.raises(NodeError):
+            bs.login_registries(cluster, build(), options(cluster), config)
+        with pytest.raises(NodeError):
+            bs.run_bootstrap(cluster.get_node_by_id("node1"), options(cluster), build())
+        assert SECRET not in caplog.text
+
     def test_run_bootstrap_without_config_file(self, ex):
         cluster = make_cluster()
         bs.run_bootstrap(cluster.get_node_by_id("node1"), options(cluster), build())

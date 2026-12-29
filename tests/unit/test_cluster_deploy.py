@@ -135,6 +135,14 @@ class TestRun:
         assert deployer(tmp_path, custom=custom).run() == 0
         assert "https://10.1.0.1:9000 (user qe)" in capsys.readouterr().out
 
+    def test_ipv6_dashboard_address_is_bracketed(self, tmp_path, ssh, steps, capsys):
+        LAYOUT["one"][0]["ip_address"] = "2001:db8::1"
+        try:
+            assert deployer(tmp_path).run() == 0
+        finally:
+            LAYOUT["one"][0]["ip_address"] = "10.1.0.1"
+        assert "https://[2001:db8::1]:8443 (user admin)" in capsys.readouterr().out
+
     def test_no_dashboard_line_when_skipped(self, tmp_path, ssh, steps, capsys):
         assert deployer(tmp_path, custom=CustomOptions(skip_dashboard=True)).run() == 0
         assert "Dashboard" not in capsys.readouterr().out

@@ -81,8 +81,10 @@ spec:
 - `no-of-volumes` and `disk-size` add data disks to a node.
 - Images are not part of a cluster definition; they are configured separately in OS configurations.
 - `ceph.bootstrap` (optional) holds the bootstrap options of `cephforge cluster
-  deploy` for the cluster: `installer` and `mon-ip` (node keys; default: the
-  node with the `installer` role, else the first `mon`), `fsid`,
+  deploy` for the cluster: `installer` (node key; default: the node with the
+  `installer` role, else the first `mon`), `mon-ip` (node key; the address of
+  the first monitor, it must be the installer because `cephadm bootstrap`
+  runs there and defaults to it), `fsid` (any UUID form, normalized),
   `skip-dashboard`, `skip-monitoring-stack`, `orphan-initial-daemons`,
   `ssl-dashboard-port`, `initial-dashboard-user` and `config` (sections of
   options written to the file of `cephadm bootstrap --config`). Other keys are
