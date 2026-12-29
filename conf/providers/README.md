@@ -1,8 +1,9 @@
 # Provider configurations
 
-Non-secret settings of the providers, used together with the credentials passed
-to `cephforge provision up` with `--credentials` (examples are in the [guides](../../docs/README.md)).
-The `ocpvirt` and `ibmc` files hold the real settings of the test clouds:
+Non-secret settings of the providers, used together with the
+[configuration](../../docs/configuration/README.md) of
+`cephforge provision` and `cephforge cluster deploy`. The `ocpvirt` and
+`ibmc` files hold the real settings of the test clouds:
 
 ```
 uv run cephforge provision up --topology topologies/<component>/<file>.yaml \
@@ -53,8 +54,8 @@ access_modes:
   `ReadWriteOnce`.
 - `datasources` maps the short image names of the OS configurations
   (`datasource://rhel9`) to full datasource URLs.
-- The credentials (token, CA) belong in the `--credentials` file, not here. Keys
-  of the credentials file override the same keys of this file.
+- The credentials (token, CA) belong in the configuration file, not here.
+  Keys of `provider.<name>` override the same keys of this file.
 - Validation failures never include the file content in the message.
 
 ### ibmc
@@ -77,7 +78,8 @@ profile: bx2-2x8
 - One datacenter is picked per run; `networks` holds the subnet of each.
 - `subnet_catalog` and `zone_aliases` place nodes with a `location`, see
   `vpc-scale-tokyo.yaml`.
-- Every key is optional; see the [IBM Cloud VPC guide](../../docs/ibmc/README.md).
+- Every key is optional; see the
+  [IBM Cloud VPC guide](../../docs/ibmc/README.md).
 
 ## Available provider configurations
 
@@ -103,9 +105,9 @@ profile: bx2-2x8
 - Add the file to the directory of its provider, creating a new directory (and
   a row in the layout table) for a new provider.
 - Name the file after the namespace or VPC it configures.
-- Only the datasources used by the OS configurations in `conf/os/<provider>/` are
-  kept.
+- Only the datasources used by the OS configurations in
+  `conf/os/<provider>/` are kept.
 - Never commit tokens, keys or passwords; they belong in the credentials file.
-- Add a row to the table above. `tests/unit/test_conf_examples.py` validates every
-  file of `ocpvirt/` and `ibmc/` against the OS configurations and the provider
-  validation.
+- Add a row to the table above. `tests/unit/test_conf_examples.py`
+  validates every file of `ocpvirt/` and `ibmc/` against the OS
+  configurations and the provider validation.

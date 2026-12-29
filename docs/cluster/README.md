@@ -63,8 +63,9 @@ run id, the environment, the cluster-conf and the log file. Use
 record is selected with the flavor, the release, the build and the OS of
 `--os-conf`; with `--ceph-repo-url` the OS and datacenter do not select the
 record, as the repository is given. The manifest repository, ref and token come
-from the merged `--config` and `--credentials`. Exactly one record must match; with none or several the run ends
-with exit code 2 and lists the `release/build` values found (see
+from the merged `--config` and `--credentials`. Exactly one record must
+match; with none or several the run ends with exit code 2 and lists the
+`release/build` values found (see
 `cephforge manifest list`). The other images of the record are applied with
 `ceph config set mgr mgr/cephadm/container_image_<service>`, except for
 `released` builds, which use the default images of the release.
@@ -100,9 +101,8 @@ of a command and never in a command line.
 ## Registry credentials
 
 Registries that need a login are configured in the `registries` section of
-`--config`, `CEPHFORGE_CONFIG` or `~/.cephforge.yaml`, overlaid by
-`--credentials` (see [Provision](../provision/README.md)). The key is the
-registry host of the image:
+the [configuration](../configuration/README.md). The key is the registry
+host of the image:
 
 ```yaml
 registries:
@@ -134,3 +134,14 @@ After the bootstrap the command checks, retrying for about a minute, that:
 | 1 | A step failed; the systems are kept. |
 | 2 | Usage or validation error; nothing was created. |
 | 130 | Interrupted; the systems are kept. |
+
+## Related
+
+- [Provision](../provision/README.md): the provisioning options this
+  command inherits.
+- [Configuration](../configuration/README.md): the `registries` section
+  and how the files resolve.
+- [Manifest](../manifest/README.md): the builds `--release` and `--build`
+  select.
+- [Topologies](../../topologies/README.md): `ceph.bootstrap` and
+  `ceph.config`.

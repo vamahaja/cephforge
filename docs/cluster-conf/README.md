@@ -1,9 +1,9 @@
 # Cluster conf
 
-`cephforge provision up --output-cluster-conf <path>` writes the provisioned
-systems to a cluster-conf YAML file. [This example file](cluster-conf-example.yaml)
-shows the file for
-the [minimal 4-node topology](../../topologies/minimal/4node-3mon-2osd-1client.yaml).
+`cephforge provision up --output-cluster-conf <path>` writes the
+provisioned systems to a cluster-conf YAML file.
+[This example file](cluster-conf-example.yaml) shows the file for the
+[minimal 4-node topology](../../topologies/minimal/4node-3mon-2osd-1client.yaml).
 
 ## Format
 
@@ -16,12 +16,12 @@ the [minimal 4-node topology](../../topologies/minimal/4node-3mon-2osd-1client.y
 | `metadata.provider` | Cloud provider (`ibmc`, `ocpvirt`, `onecloud`). |
 | `metadata.env` | Environment name (`--env`). |
 | `spec.ceph-cluster[].name` | Cluster name of the topology. One entry per cluster. |
-| `networks.public` | Subnets of the nodes of the cluster. |
-| `nodes.nodeN.hostname` | Hostname the node reports. |
-| `nodes.nodeN.ip` | IP address of the node (IPv4). |
-| `nodes.nodeN.role` | Roles of the node in the topology. |
-| `nodes.nodeN.root-private-key` | Path of the SSH private key; never its content. |
-| `nodes.nodeN.volumes` | Data disks of the node. Only present for nodes with volumes. |
+| `spec.ceph-cluster[].networks.public` | Subnets of the nodes of the cluster. |
+| `spec.ceph-cluster[].nodes.nodeN.hostname` | Hostname the node reports. |
+| `spec.ceph-cluster[].nodes.nodeN.ip` | IP address of the node; IPv4, or the IPv6 address when the run used `-c use_ipv6=true`. |
+| `spec.ceph-cluster[].nodes.nodeN.role` | Roles of the node in the topology. |
+| `spec.ceph-cluster[].nodes.nodeN.root-private-key` | Path of the SSH private key; never its content. |
+| `spec.ceph-cluster[].nodes.nodeN.volumes` | Data disks of the node. Only present for nodes with volumes. |
 
 The file has mode 0600. It is written only when the whole run succeeded and
 never replaces an input file. The first line is a comment with the run id,
@@ -32,10 +32,9 @@ provider and environment.
 Prepare the configuration from the example of the provider
 ([`ocpvirt`](../ocpvirt/cred-example.yaml), [`ibmc`](../ibmc/cred-example.yaml)
 or [`onecloud`](../onecloud/cred-example.yaml)) and keep it outside the
-repository. The examples pass it with `--credentials`; it can instead be
-`~/.cephforge.yaml`, the file of `--config` or of `CEPHFORGE_CONFIG`, in which
-case `--credentials` can be left out (see the
-[provision guide](../provision/README.md#up)).
+repository. The commands below pass it with `--credentials`; it can instead
+be the base configuration file, in which case `--credentials` can be left
+out (see the [configuration guide](../configuration/README.md)).
 
 Check the options:
 
@@ -136,3 +135,8 @@ uv run cephforge provision destroy \
 ```
 
 Run the same command without `--dry-run` to delete them.
+
+## Related
+
+- [Provision](../provision/README.md): the commands that write the file.
+- [Cluster](../cluster/README.md): provisioning and Ceph in one run.

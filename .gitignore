@@ -4,6 +4,18 @@
 *.pem
 *.key
 id_rsa*
+id_ed25519*
+id_ecdsa*
+# A configuration dropped in the repository root by mistake; the real one
+# belongs outside the working tree (see AGENTS.md).
+/.cephforge.yaml
+/cephforge.yaml
+/credentials.yaml
+
+# Scratch space for anything that is not part of a change: plans, notes,
+# command output, generated cluster confs and run directories.
+.scratch/
+cephforge-run-*/
 
 # Python
 __pycache__/

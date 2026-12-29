@@ -13,34 +13,68 @@ the [README](README.md) for details.
 - **Entry point**: The `cephforge` command (`[project.scripts]` in
   `pyproject.toml`) is handled by `cephforge/cli/__init__.py`, which
   dispatches `cephforge <tool> <command>`.
-- **Code layout (`cephforge/`)**:
-  - `cli/`: CLI tools (`cli/provision/` provisions clusters and imports OCP
-    Virt images as DataSources with `provision datasource`, `cli/cluster/`
-    deploys Ceph, `cli/manifest/` lists builds).
-  - `core/`: Shared foundations (exceptions, logger, SSH, models, configuration).
-  - `providers/`: Provider implementations (`providers/<provider>/` and the
-    provisioner).
-  - `manifest/`: Read-only access to the `qe-ceph-manifest` repository.
-  - `cluster/`: Ceph deployment (build resolution, `cephadm` bootstrap,
-    validation) on provisioned nodes.
-  - `ceph/`: Ceph operations (planned).
-- **Dependencies**: Dependencies only point down:
-  - `cli` -> `cluster` -> `providers` -> `core`
-  - `cluster` -> `manifest` -> `core`
-  - `cli` -> `manifest` -> `core`
+- **Code layout (`cephforge/`)**: read
+  [`cephforge/README.md`](cephforge/README.md) before changing code. It
+  owns the package map, the dependency rule (dependencies only point
+  down), the `core/` conventions for errors, logging, secrets and
+  configuration, and the steps for adding a provider or a tool. Do not
+  restate the layering here: a partial copy is how the two drifted apart
+  in the first place.
 - **Tests & Configurations**:
   - `tests/unit/`: Unit test suite.
   - `topologies/`: Cluster topologies.
   - `conf/`: Platform and OS configurations (`os/`, `providers/`).
   - `docs/`: Guides with placeholder-only credential and configuration
-    examples (`docs/<provider>/`, `docs/manifest/`). The examples use the
+    examples (`docs/<provider>/`, `docs/<tool>/`). The examples use the
     unified schema (`provider.<name>`, `subscription-manager`, `repositories`,
     `manifest`, `registries`) read from `--config`, `CEPHFORGE_CONFIG` or
     `~/.cephforge.yaml` and overlaid by `--credentials`; legacy formats are not
     supported.
+  - `templates/`: Starting points for the files a change adds, one
+    directory per kind (`templates/docs/` for the guides). A new or
+    rewritten guide is copied from the matching template and keeps its
+    sections in the template's order; the `README.md` of the template
+    directory holds the rules and the checklist.
 - **Validation rule**: When a file under `topologies/`, `conf/` or `docs/`
   changes, `tests/unit/test_conf_examples.py` must still pass (it loads each
   file through the real validation code).
+
+## Files you create
+
+Everything you write falls into one of two groups: part of the change, or
+not. Only the first group may reach a commit.
+
+- **Part of the change**: source, tests, configurations and guides. Start
+  a new file from the matching template in `templates/` and put it where
+  its `README.md` says.
+- **Everything else goes in `.scratch/`**: plans, notes, drafts, review
+  output, saved command output, generated cluster confs, downloaded
+  files. It is ignored, it is never referenced from a committed file, and
+  nothing in it is ever added to a commit. Create it when you need it.
+- **Credentials never go in the working tree**, not even ignored. A file
+  that is ignored is still one `git add -f`, one `tar` or one careless
+  glob away from being published. Put the real configuration in
+  `~/.cephforge.yaml`, or point `CEPHFORGE_CONFIG` at a path outside the
+  repository, and give it mode 0600. The unit tests need no credentials
+  and no network, so a test run never needs one.
+- **Point run output away from the tree**: pass `--output-cluster-conf`
+  and `--log-dir` a path under `.scratch/` or outside the repository. A
+  cluster conf holds hostnames, addresses and a key path.
+- **Untrusted downloads** (images, archives, anything fetched from a URL)
+  go in their own new, empty directory under `.scratch/`. Never run an
+  interpreter or a build tool from inside it; pass the path as an
+  argument instead.
+- **Temporary files outside the repository** belong under `$TMPDIR`, with
+  the run id or the branch name in the file name so that two runs cannot
+  collide. Remove what you created when you are done.
+- **Do not force-add an ignored path.** If a file is ignored and you
+  believe it belongs in the repository, say so and ask; do not use
+  `git add -f`.
+- **Keep `.gitignore` about the project**, not about you: a pattern there
+  must make sense for every contributor. Put personal or machine-specific
+  entries in `.git/info/exclude`. If a generated artifact keeps appearing
+  in `git status`, add an ignore rule for it rather than deleting it by
+  hand each time, and say that you did.
 
 ## Guidelines
 
@@ -64,8 +98,9 @@ the [README](README.md) for details.
 ## Validation
 
 Run the relevant checks for any code you change before considering work
-complete. CI runs these checks in `.github/workflows/ci.yml` on pushes to `main`
-and pull requests. Use Python 3.12 and [uv](https://docs.astral.sh/uv/):
+complete. CI runs these checks in `.github/workflows/ci.yml` on pushes to
+`main` and pull requests. Use Python 3.12 and
+[uv](https://docs.astral.sh/uv/):
 
 ```
 uv lock --check

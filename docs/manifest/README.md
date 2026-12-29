@@ -76,7 +76,7 @@ Other combinations:
 # IBM 9.0 builds that support RHEL 10, summary only
 uv run cephforge manifest list --flavor ibm --release 9.0 --os rhel-10 --summary
 
-# The repository of the Red Hat 8.1 GA build for RHEL 9 in the eu-de datacenter, as YAML
+# The Red Hat 8.1 GA repository for RHEL 9 in the eu-de datacenter, as YAML
 uv run cephforge manifest list --flavor redhat --release 8.1 --build released \
     --os rhel-9 --datacenter eu-de --output yaml
 ```
@@ -102,14 +102,11 @@ Notes:
 
 By default the tool reads the public repository over HTTPS without
 authentication. To use another manifest repository, a branch or tag, or a
-private repository, pass a YAML file with `--config`. The file is resolved as
-for `cephforge provision`: `--config`, else the `CEPHFORGE_CONFIG` environment
-variable, else `~/.cephforge.yaml` if it exists, else the defaults. A path
-given with `--config` or `CEPHFORGE_CONFIG` must exist. Only the `manifest`
-section is read, so the file can be the same unified file that holds the
-`provider.<name>` sections (see the
-[provision guide](../provision/README.md#configuration-schema)). See
-[example configuration file](config-example.yaml).
+private repository, pass a YAML file with `--config`, resolved as described
+in the [configuration guide](../configuration/README.md); without any file
+the defaults below apply. Only the `manifest` section is read, so the file
+can be the same unified file that holds the `provider.<name>` sections. See
+the [example configuration file](config-example.yaml).
 
 | Key | Default | Description |
 | --- | --- | --- |
@@ -206,10 +203,17 @@ Values found in the manifest at the time of writing:
 
 The tool downloads `<flavor directory>/<release>.yaml` and reads the section of
 `--build`; the repository is `repositories[datacenter][os]` and, for `redhat`,
-the repo id is `repo_ids[os]`. The `--release` value is the file name as is, for
-example `squid`.
+the repo id is `repo_ids[os]`. The `--release` value is the file name as
+is, for example `squid`.
 
 ## Reference
 
 - [qe-ceph-manifest](https://github.com/ibmstorage/qe-ceph-manifest): the
   manifest repository and its schema.
+
+## Related
+
+- [Configuration](../configuration/README.md): the `manifest` section and
+  how the file resolves.
+- [Cluster](../cluster/README.md): the command that resolves a build from
+  the manifest.

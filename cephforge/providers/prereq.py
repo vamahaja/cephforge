@@ -1,13 +1,15 @@
 """OS and host prerequisite installation for provisioned nodes.
 
-Prepares RHEL 9 / 10, CentOS Stream 9 and Rocky 10 nodes using ``dnf``,
-``podman``, ``chrony`` and ``firewalld``. Installs all required base and
-client packages that do not come from the Ceph repository; Ceph repository
-and container image configuration happen in a later stage.
+Prepares the nodes using ``dnf``, ``podman``, ``chrony`` and ``firewalld``.
+RHEL 9 and RHEL 10 are the supported guests: the subscription-manager steps
+run only for ``id: rhel``, any other OS falls back to the local mirrors of
+its OS key. Installs all required base and client packages that do not come
+from the Ceph repository; Ceph repository and container image configuration
+happen in a later stage.
 
 Subscription-manager credentials (``cdn``/``stage``) and optional local
-mirror repos are read from the ``--credentials`` mapping and are never
-logged or placed in exception messages.
+mirror repos are read from the resolved configuration and are never logged
+or placed in exception messages.
 """
 
 import shlex
