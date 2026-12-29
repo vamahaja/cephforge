@@ -43,6 +43,7 @@ jobs:
       - name: Check CLI help commands
         run: |
           uv run cephforge --help
+          uv run cephforge cluster deploy --help
           uv run cephforge provision up --help
           uv run cephforge provision destroy --help
           uv run cephforge provision status --help

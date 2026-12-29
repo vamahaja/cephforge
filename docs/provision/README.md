@@ -152,6 +152,10 @@ repositories:
       - "https://mirror.example.invalid/rhel-10/baseos.repo"
 ```
 
+The `registries` section (registry credentials) is used by
+[`cluster deploy`](../cluster/README.md#registry-credentials), not by
+`provision up`.
+
 Systems that were created are NOT deleted when a run fails or is interrupted;
 the summary and the log file list them so they can be removed manually or via
 `cephforge provision destroy`.

@@ -3,7 +3,7 @@
 import argparse
 from typing import List, Optional
 
-from cephforge.cli import manifest, provision
+from cephforge.cli import cluster, manifest, provision
 from cephforge.cli.exit_codes import EXIT_USAGE
 from cephforge.cli.parser import CephForgeParser
 
@@ -16,6 +16,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     tools = parser.add_subparsers(dest="tool", required=True, metavar="TOOL")
     provision.register(tools)
+    cluster.register(tools)
     manifest.register(tools)
     return parser
 

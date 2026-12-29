@@ -42,6 +42,14 @@ spec:
       ceph:
         deployment-tool: cephadm
         osd-spec: explicit-devices
+        bootstrap:
+          installer: node1
+          mon-ip: node1
+          ssl-dashboard-port: 8443
+          initial-dashboard-user: admin
+          config:
+            global:
+              osd_pool_default_size: 2
       nodes:
         node1:
           role:

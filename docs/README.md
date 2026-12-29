@@ -1,7 +1,7 @@
 # Documentation
 
 Guides for provisioning Ceph test clusters with `cephforge provision up`, one directory per
-provider, and for reading builds with `cephforge manifest list`. The provider guides
+provider, for deploying Ceph on them with `cephforge cluster deploy`, and for reading builds with `cephforge manifest list`. The provider guides
 explain how to create the inputs of a run; the
 configurations themselves are the [topologies](../topologies/README.md), the
 [OS configurations](../conf/os/README.md) and the
@@ -13,6 +13,7 @@ configurations themselves are the [topologies](../topologies/README.md), the
 | --- | --- |
 | [IBM Cloud VPC](ibmc/README.md) | Credentials, VPC platform files, placement and DNS. |
 | [OCP Virtualization](ocpvirt/README.md) | Credentials, namespace configs, sizing and quota checks. |
+| [Cluster](cluster/README.md) | `cephforge cluster deploy`: build options, bootstrap, registry credentials and validation. |
 | [Cluster conf](cluster-conf/README.md) | The file written by `--output-cluster-conf`: format, a sample and the commands to create, re-collect (`provision status`) and destroy a run. |
 | [Manifest](manifest/README.md) | `cephforge manifest list`: the qe-ceph-manifest format, filters, and the configuration of the manifest repository and its authentication. |
 | [OneCloud](onecloud/README.md) | Credentials, site resources (project, VLAN, image) and OS configurations. |

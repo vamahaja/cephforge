@@ -6,7 +6,6 @@ user never contain secrets; details go to the log file.
 """
 
 import argparse
-import re
 from typing import Any
 
 from cephforge.cli.provision.common import (
@@ -26,6 +25,7 @@ from cephforge.cli.provision.common import (
     require_file as _require_file,
 )
 from cephforge.core.config import (
+    IMAGE_REF_RE,
     REPO_MODES,
     PrereqInputs,
     RunInputs,
@@ -49,8 +49,6 @@ from cephforge.providers.prereq import (
 from cephforge.providers.provisioner import Provisioner
 
 OCPVIRT_CONF_DIR = provider_conf_dir("ocpvirt")
-
-_IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,254}$")
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -179,7 +177,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _validate_prereq_inputs(args: argparse.Namespace) -> PrereqInputs:
+def validate_prereq_inputs(args: argparse.Namespace) -> PrereqInputs:
     """Validate prerequisite arguments and return :class:`PrereqInputs`."""
     os_upgrade = parse_bool_flag(getattr(args, "os_upgrade", "true"), "--os-upgrade")
     enable_fips = parse_bool_flag(
@@ -202,7 +200,7 @@ def _validate_prereq_inputs(args: argparse.Namespace) -> PrereqInputs:
     )
 
 
-def _resolve_prereq_plan(
+def resolve_prereq_plan(
     prereq: PrereqInputs,
     prepared: Any,
     logger: Any,
@@ -269,7 +267,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
 
     image = args.image
     if image is not None:
-        if not _IMAGE_RE.match(image):
+        if not IMAGE_REF_RE.match(image):
             raise ValidationError("--image contains unsupported characters.")
         if provider == "onecloud" and not (image.isdigit() and int(image) >= 1):
             raise ValidationError(
@@ -283,7 +281,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
     if args.ssh_private_key or args.ssh_pub_key:
         ssh_pub_key = resolve_ssh_pub_key_path(args.ssh_private_key, args.ssh_pub_key)
 
-    prereq = _validate_prereq_inputs(args)
+    prereq = validate_prereq_inputs(args)
 
     return RunInputs(
         provider=provider,
@@ -310,7 +308,7 @@ def run(args: argparse.Namespace) -> int:
         prepared = prepare_run(inputs, run_dir)
         prereq_plan = None
         if inputs.prereq is not None:
-            prereq_plan = _resolve_prereq_plan(
+            prereq_plan = resolve_prereq_plan(
                 inputs.prereq, prepared, logger, inputs.custom_config
             )
         return Provisioner(

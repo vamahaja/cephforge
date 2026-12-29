@@ -50,6 +50,16 @@ spec:
       ceph:
         deployment-tool: cephadm
         osd-spec: explicit-devices
+        bootstrap:               # used by `cephforge cluster deploy`
+          installer: node1
+          mon-ip: node1
+          ssl-dashboard-port: 8443
+          initial-dashboard-user: admin
+          config:
+            global:
+              osd_pool_default_size: 2
+        config:                  # `ceph config set` after the bootstrap
+          - {who: global, name: mon_allow_pool_delete, value: true}
       nodes:
         node1:
           role: [_admin, installer, mon, mgr]
@@ -70,6 +80,25 @@ spec:
 - `role` is a string or a list of strings.
 - `no-of-volumes` and `disk-size` add data disks to a node.
 - Images are not part of a cluster definition; they are configured separately in OS configurations.
+- `ceph.bootstrap` (optional) holds the bootstrap options of `cephforge cluster
+  deploy` for the cluster: `installer` and `mon-ip` (node keys; default: the
+  node with the `installer` role, else the first `mon`), `fsid`,
+  `skip-dashboard`, `skip-monitoring-stack`, `orphan-initial-daemons`,
+  `ssl-dashboard-port`, `initial-dashboard-user` and `config` (sections of
+  options written to the file of `cephadm bootstrap --config`). Other keys are
+  rejected.
+- `ceph.config` (optional) is a list of `{who, name, value}` settings applied
+  with `ceph config set` after the bootstrap.
+- A topology is build- and platform-agnostic so one file works with any
+  release and provider: it has no flavor, release, repository, image,
+  registry, OS, network address or password. `cluster deploy` takes those from
+  its options (`--flavor`, `--release`, `--build`, `--ceph-repo-url`,
+  `--ceph-base-image`, `-c`) and the configuration. A `-c` value
+  (`skip_dashboard`, `ssl_dashboard_port`, `initial_dashboard_user`, ...) wins
+  over the topology for every cluster of the run. Only use options in
+  `config` that exist in every release the topology is used with.
+- `provision up` does not use `ceph.bootstrap` and `ceph.config`, but it
+  validates them.
 
 ## Available clusters
 

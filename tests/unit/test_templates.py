@@ -247,3 +247,76 @@ class TestClusterConfigValidator:
         doc["spec"]["ceph-cluster"][0]["nodes"]["node1"]["volumes"] = [42]
         with pytest.raises(ValidationError, match="volumes"):
             ClusterConfigValidator(doc).validate()
+
+
+class TestCephBootstrapSection:
+    def _doc(self, **ceph):
+        doc = _valid_topology()
+        doc["spec"]["ceph-cluster"][0]["ceph"].update(ceph)
+        return doc
+
+    def test_valid_section(self):
+        doc = self._doc(
+            bootstrap={
+                "installer": "node1",
+                "mon-ip": "node2",
+                "fsid": "11111111-2222-3333-4444-555555555555",
+                "skip-dashboard": False,
+                "skip-monitoring-stack": True,
+                "orphan-initial-daemons": False,
+                "ssl-dashboard-port": 8443,
+                "initial-dashboard-user": "qe.admin",
+                "config": {"global": {"osd_pool_default_size": 2, "flag": True}},
+            },
+            config=[{"who": "mon", "name": "mon_allow_pool_delete", "value": True}],
+        )
+        TopologyValidator(doc).validate()
+
+    @pytest.mark.parametrize(
+        "bootstrap, message",
+        [
+            ({"image": "x"}, "unknown key 'image'"),
+            ({"installer": "bogus"}, "node key"),
+            ({"installer": "node9"}, "unknown node"),
+            ({"mon-ip": 1}, "node key"),
+            ({"fsid": "nope"}, "UUID"),
+            ({"skip-dashboard": "yes"}, "true or false"),
+            ({"ssl-dashboard-port": 0}, "1 to 65535"),
+            ({"ssl-dashboard-port": True}, "1 to 65535"),
+            ({"ssl-dashboard-port": "8443"}, "1 to 65535"),
+            ({"initial-dashboard-user": "bad user"}, "initial-dashboard-user"),
+            ({"config": {"global": {"a b": 1}}}, "must consist of"),
+            ({"config": {"global": {"a": "x\ny"}}}, "single-line"),
+            ({"config": {"global": "x"}}, "mapping"),
+        ],
+    )
+    def test_invalid_bootstrap(self, bootstrap, message):
+        with pytest.raises(ValidationError, match=message):
+            TopologyValidator(self._doc(bootstrap=bootstrap)).validate()
+
+    @pytest.mark.parametrize(
+        "bootstrap",
+        [
+            {"initial-dashboard-password": "x"},
+            {"cluster-network": "10.0.0.0/24"},
+            {"registry": "r.invalid"},
+        ],
+    )
+    def test_nothing_secret_or_platform_specific_is_accepted(self, bootstrap):
+        with pytest.raises(ValidationError, match="unknown key"):
+            TopologyValidator(self._doc(bootstrap=bootstrap)).validate()
+
+    @pytest.mark.parametrize(
+        "config, message",
+        [
+            ([], "non-empty"),
+            ({"who": "mon"}, "list"),
+            ([{"who": "mon", "name": "a"}], "exactly: who, name, value"),
+            ([{"who": "mon", "name": "a", "value": 1, "x": 1}], "exactly"),
+            ([{"who": "m n", "name": "a", "value": 1}], "who"),
+            ([{"who": "mon", "name": "a", "value": ""}], "value"),
+        ],
+    )
+    def test_invalid_config(self, config, message):
+        with pytest.raises(ValidationError, match=message):
+            TopologyValidator(self._doc(config=config)).validate()

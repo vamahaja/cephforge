@@ -17,6 +17,7 @@ them in :data:`_VALIDATORS`.
 """
 
 import re
+import uuid
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Type
 
 from cephforge.core.exceptions import ValidationError
@@ -27,6 +28,26 @@ CLUSTER_CONFIG_KIND = "ClusterConfig"
 
 SUPPORTED_CLOUDS: Tuple[str, ...] = ("ibmc", "onecloud", "ocpvirt")
 NODE_KEY_RE = re.compile(r"^node\d+$")
+
+# ``ceph.bootstrap`` of a cluster: the only keys a topology may set there.
+BOOTSTRAP_NODE_KEYS: Tuple[str, ...] = ("installer", "mon-ip")
+BOOTSTRAP_BOOL_KEYS: Tuple[str, ...] = (
+    "skip-dashboard",
+    "skip-monitoring-stack",
+    "orphan-initial-daemons",
+)
+BOOTSTRAP_KEYS: Tuple[str, ...] = (
+    *BOOTSTRAP_NODE_KEYS,
+    "fsid",
+    *BOOTSTRAP_BOOL_KEYS,
+    "ssl-dashboard-port",
+    "initial-dashboard-user",
+    "config",
+)
+# Section, option, ``who`` and name of a Ceph setting: no spaces, no quoting.
+CEPH_SETTING_NAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./:@-]{0,127}$")
+DASHBOARD_USER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+MAX_SETTING_VALUE_LENGTH = 1024
 
 
 def _is_strict_int(value: Any) -> bool:
@@ -268,9 +289,116 @@ class TopologyValidator(TemplateValidator):
         self._validate_string_map(cluster, "annotations", f"{where}.annotations")
 
     def validate_cluster_ceph(self, cluster: Mapping[str, Any], where: str) -> None:
-        """Validate optional cluster ``ceph`` mapping."""
-        if "ceph" in cluster and cluster["ceph"] is not None:
-            self._require_mapping(cluster["ceph"], f"{where}.ceph")
+        """Validate optional cluster ``ceph`` mapping.
+
+        ``bootstrap`` and ``config`` are validated strictly (allowlisted keys,
+        nothing build or platform specific); other keys of ``ceph`` are free.
+        """
+        if "ceph" not in cluster or cluster["ceph"] is None:
+            return
+        ceph = self._require_mapping(cluster["ceph"], f"{where}.ceph")
+        nodes = cluster.get("nodes")
+        node_keys = set(nodes) if isinstance(nodes, Mapping) else None
+        if ceph.get("bootstrap") is not None:
+            self.validate_ceph_bootstrap(ceph["bootstrap"], node_keys, f"{where}.ceph")
+        if ceph.get("config") is not None:
+            self.validate_ceph_config(ceph["config"], f"{where}.ceph.config")
+
+    def validate_ceph_bootstrap(
+        self, value: Any, node_keys: Optional[set], where: str
+    ) -> None:
+        """Validate ``ceph.bootstrap`` of a cluster."""
+        label = f"{where}.bootstrap"
+        bootstrap = self._require_mapping(value, label)
+        for key in bootstrap:
+            if key not in BOOTSTRAP_KEYS:
+                supported = ", ".join(BOOTSTRAP_KEYS)
+                raise ValidationError(
+                    f"{label}: unknown key {key!r}. Supported keys: {supported}."
+                )
+        for key in BOOTSTRAP_NODE_KEYS:
+            if bootstrap.get(key) is None:
+                continue
+            node = bootstrap[key]
+            if not isinstance(node, str) or not NODE_KEY_RE.match(node):
+                raise ValidationError(
+                    f"{label}.{key} must be a node key such as 'node1'."
+                )
+            if node_keys is not None and node not in node_keys:
+                raise ValidationError(f"{label}.{key} names the unknown node {node!r}.")
+        if bootstrap.get("fsid") is not None:
+            self._validate_fsid(bootstrap["fsid"], f"{label}.fsid")
+        for key in BOOTSTRAP_BOOL_KEYS:
+            if bootstrap.get(key) is not None and not isinstance(bootstrap[key], bool):
+                raise ValidationError(f"{label}.{key} must be true or false.")
+        port = bootstrap.get("ssl-dashboard-port")
+        if port is not None and (not _is_strict_int(port) or not 1 <= port <= 65535):
+            raise ValidationError(
+                f"{label}.ssl-dashboard-port must be an integer from 1 to 65535."
+            )
+        user = bootstrap.get("initial-dashboard-user")
+        if user is not None and (
+            not isinstance(user, str) or not DASHBOARD_USER_RE.match(user)
+        ):
+            raise ValidationError(
+                f"{label}.initial-dashboard-user must be a name of letters, "
+                "digits, '.', '_' and '-' (at most 64 characters)."
+            )
+        if bootstrap.get("config") is not None:
+            self._validate_bootstrap_config(bootstrap["config"], f"{label}.config")
+
+    def _validate_fsid(self, value: Any, label: str) -> None:
+        try:
+            if not isinstance(value, str):
+                raise ValueError
+            uuid.UUID(value)
+        except ValueError:
+            raise ValidationError(f"{label} must be a UUID.") from None
+
+    def _validate_bootstrap_config(self, value: Any, label: str) -> None:
+        """Validate ``{section: {option: value}}`` of ``ceph.bootstrap.config``."""
+        sections = self._require_mapping(value, label)
+        for section, options in sections.items():
+            self._require_setting_name(section, f"{label} section")
+            options_map = self._require_mapping(options, f"{label}.{section}")
+            for option, option_value in options_map.items():
+                self._require_setting_name(option, f"{label}.{section} option")
+                self._validate_setting_value(
+                    option_value, f"{label}.{section}.{option}"
+                )
+
+    def validate_ceph_config(self, value: Any, label: str) -> None:
+        """Validate ``ceph.config``: a list of ``{who, name, value}`` entries."""
+        entries = self._require_non_empty_list(value, label)
+        for idx, entry in enumerate(entries):
+            where = f"{label}[{idx}]"
+            mapping = self._require_mapping(entry, where)
+            if set(mapping) != {"who", "name", "value"}:
+                raise ValidationError(f"{where} must have exactly: who, name, value.")
+            self._require_setting_name(mapping["who"], f"{where}.who")
+            self._require_setting_name(mapping["name"], f"{where}.name")
+            self._validate_setting_value(mapping["value"], f"{where}.value")
+
+    def _require_setting_name(self, value: Any, label: str) -> None:
+        if not isinstance(value, str) or not CEPH_SETTING_NAME_RE.match(value):
+            raise ValidationError(
+                f"{label} must consist of letters, digits and '_', '.', '/', "
+                "':', '@', '-' (at most 128 characters)."
+            )
+
+    def _validate_setting_value(self, value: Any, label: str) -> None:
+        if isinstance(value, (bool, int, float)):
+            return
+        if (
+            not isinstance(value, str)
+            or not value.strip()
+            or len(value) > MAX_SETTING_VALUE_LENGTH
+            or any(ord(char) < 32 for char in value)
+        ):
+            raise ValidationError(
+                f"{label} must be a boolean, a number or a single-line string "
+                f"of at most {MAX_SETTING_VALUE_LENGTH} characters."
+            )
 
     def validate_cluster_vm_conf(self, cluster: Mapping[str, Any], where: str) -> None:
         """Validate optional cluster ``vm-conf`` path string."""
