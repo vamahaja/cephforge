@@ -242,6 +242,21 @@ class TestClusterNode:
         assert node._connection.calls == [("id", 600)]
         assert node._root_connection.calls == [("id", 5)]
 
+    def test_exec_command_passes_stdin_only_when_given(self):
+        class Conn:
+            def __init__(self):
+                self.calls = []
+
+            def exec_command(self, cmd, timeout, **kwargs):
+                self.calls.append((cmd, kwargs))
+                return "", "", 0
+
+        node = make_node()
+        node._connection = Conn()
+        node.exec_command("cat")
+        node.exec_command("cat", stdin="data")
+        assert node._connection.calls == [("cat", {}), ("cat", {"stdin": "data"})]
+
     def test_exec_command_non_zero_status(self):
         class Conn:
             def exec_command(self, cmd, timeout):

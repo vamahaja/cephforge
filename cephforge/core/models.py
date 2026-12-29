@@ -271,8 +271,12 @@ class ClusterNode:
         timeout: float = 600,
         check_ec: bool = True,
         as_root: bool = False,
+        stdin: Optional[str] = None,
     ) -> Tuple[str, str, int]:
         """Run a command on the node.
+
+        ``stdin`` is sent to the standard input of the command; use it instead
+        of the command line for secrets and file contents.
 
         Returns:
             (stdout, stderr, exit status).
@@ -282,7 +286,10 @@ class ClusterNode:
                 non-zero exit status while ``check_ec`` is set.
         """
         conn = self.root_connection if as_root else self.connection
-        out, err, status = conn.exec_command(cmd, timeout=timeout)
+        if stdin is None:
+            out, err, status = conn.exec_command(cmd, timeout=timeout)
+        else:
+            out, err, status = conn.exec_command(cmd, timeout=timeout, stdin=stdin)
         if check_ec and status != 0:
             raise SSHError(
                 f"Command failed with exit status {status} on node {self.id} "

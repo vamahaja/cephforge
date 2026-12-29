@@ -49,6 +49,7 @@ class Provisioner:
         run_id: Optional[str] = None,
         sleep_fn: Callable[[float], None] = time.sleep,
         prereq_plan: Optional[PrereqPlan] = None,
+        keep_open: bool = False,
     ) -> None:
         """Create the provisioner.
 
@@ -64,6 +65,9 @@ class Provisioner:
             sleep_fn: Sleep function of the post-creation wait (tests).
             prereq_plan: Optional resolved prerequisite plan to run after SSH
                 connect and before volume capture.
+            keep_open: Keep the SSH connections open when :meth:`run` returns
+                (also on failure); the caller closes ``clusters`` with
+                :func:`cephforge.providers.runner.close_clusters`.
         """
         self.inputs = inputs
         self.prepared = prepared
@@ -72,6 +76,7 @@ class Provisioner:
         self.run_id = run_id or generate_run_id()
         self._sleep = sleep_fn
         self.prereq_plan = prereq_plan
+        self.keep_open = keep_open
         self.clusters: List[Cluster] = []
         self._created: List[str] = []
         self._creating = False  # set once a provider may have created systems
@@ -95,7 +100,8 @@ class Provisioner:
             self._report_failure(exc)
             return EXIT_FAILURE
         finally:
-            self._close()
+            if not self.keep_open:
+                self._close()
         self._print_summary()
         return EXIT_OK
 

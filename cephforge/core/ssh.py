@@ -251,7 +251,10 @@ class SSHConnection:
         return isinstance(exc, paramiko.SSHException) and "known_hosts" in str(exc)
 
     def exec_command(
-        self, cmd: str, timeout: float = DEFAULT_COMMAND_TIMEOUT
+        self,
+        cmd: str,
+        timeout: float = DEFAULT_COMMAND_TIMEOUT,
+        stdin: Optional[str] = None,
     ) -> Tuple[str, str, int]:
         """Run a command and wait for it to finish.
 
@@ -262,6 +265,9 @@ class SSHConnection:
         Args:
             cmd: Command line.
             timeout: Maximum run time in seconds.
+            stdin: Text sent to the standard input of the command. Use it for
+                secrets and file contents: unlike the command line, the input
+                does not show up in the process list of the node.
 
         Returns:
             (stdout, stderr, exit status).
@@ -281,6 +287,9 @@ class SSHConnection:
             transport = self._client.get_transport()
             channel = transport.open_session(timeout=self.connect_timeout)
             channel.exec_command(cmd)
+            if stdin is not None:
+                channel.sendall(stdin.encode("utf-8"))
+                channel.shutdown_write()
             out, err = self._collect(channel, time.monotonic() + timeout)
             status = channel.recv_exit_status()
             out += self._drain(channel, stderr=False)

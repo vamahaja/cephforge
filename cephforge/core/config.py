@@ -27,6 +27,9 @@ DEFAULT_CONFIG_FILE = "~/.cephforge.yaml"
 ENV_CONFIG_VAR = "CEPHFORGE_CONFIG"
 REPO_MODES = ("auto", "cdn", "stage", "local")
 
+# A container image reference or an image name (no whitespace, no shell syntax).
+IMAGE_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,254}$")
+
 _CUSTOM_CONFIG_RE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*)=(.*)$", re.DOTALL)
 _TRUE_VALUES = ("true", "1", "yes")
 _FALSE_VALUES = ("false", "0", "no")

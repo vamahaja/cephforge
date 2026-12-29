@@ -475,3 +475,26 @@ class TestNoSecrets:
         captured = capsys.readouterr()
         assert SECRET not in captured.out + captured.err
         assert SECRET not in log_text(tmp_path)
+
+
+class TestKeepOpen:
+    def test_connections_are_closed_by_default(self, tmp_path, fake_ssh):
+        assert make_provisioner(tmp_path).run() == 0
+        assert sorted(fake_ssh.closed) == ["node1", "node2"]
+
+    def test_connections_stay_open_on_success(self, tmp_path, fake_ssh):
+        p = make_provisioner(tmp_path)
+        p.keep_open = True
+        assert p.run() == 0
+        assert fake_ssh.closed == []
+        assert [node.id for cluster in p.clusters for node in cluster] == [
+            "node1",
+            "node2",
+        ]
+
+    def test_connections_stay_open_on_failure(self, tmp_path, fake_ssh):
+        fake_ssh.disk_fail = {"node2": "disk error"}
+        p = make_provisioner(tmp_path)
+        p.keep_open = True
+        assert p.run() == 1
+        assert fake_ssh.closed == []

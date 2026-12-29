@@ -52,10 +52,18 @@ class FakeChannel:
         self.status = status
         self.never_exits = never_exits
         self.command = None
+        self.sent = None
+        self.write_closed = False
         self.closed = False
 
     def exec_command(self, cmd):
         self.command = cmd
+
+    def sendall(self, data):
+        self.sent = data
+
+    def shutdown_write(self):
+        self.write_closed = True
 
     def exit_status_ready(self):
         return not self.never_exits
@@ -328,6 +336,20 @@ class TestExecCommand:
         assert (out, err, status) == ("hello\n", "warn\n", 2)
         assert channel.command == "echo hello"
         assert channel.closed
+
+    def test_stdin_is_sent_and_closed(self, clients):
+        channel = FakeChannel()
+        clients.queue.append(make_client(channel))
+        conn().exec_command("cat > f", stdin="s\u00e9cret")
+        assert channel.sent == "s\u00e9cret".encode()
+        assert channel.write_closed
+        assert channel.command == "cat > f"
+
+    def test_nothing_is_sent_without_stdin(self, clients):
+        channel = FakeChannel()
+        clients.queue.append(make_client(channel))
+        conn().exec_command("id")
+        assert channel.sent is None and not channel.write_closed
 
     def test_non_utf8_output_is_replaced(self, clients):
         clients.queue.append(make_client(FakeChannel(out=b"a\xffb")))

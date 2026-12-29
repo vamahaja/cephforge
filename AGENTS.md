@@ -15,15 +15,18 @@ the [README](README.md) for details.
   dispatches `cephforge <tool> <command>`.
 - **Code layout (`cephforge/`)**:
   - `cli/`: CLI tools (`cli/provision/` provisions clusters and imports OCP
-    Virt images as DataSources with `provision datasource`, `cli/manifest/`
-    lists builds).
+    Virt images as DataSources with `provision datasource`, `cli/cluster/`
+    deploys Ceph, `cli/manifest/` lists builds).
   - `core/`: Shared foundations (exceptions, logger, SSH, models, configuration).
   - `providers/`: Provider implementations (`providers/<provider>/` and the
     provisioner).
   - `manifest/`: Read-only access to the `qe-ceph-manifest` repository.
+  - `cluster/`: Ceph deployment (build resolution, `cephadm` bootstrap,
+    validation) on provisioned nodes.
   - `ceph/`: Ceph operations (planned).
 - **Dependencies**: Dependencies only point down:
-  - `cli` -> `providers` -> `core`
+  - `cli` -> `cluster` -> `providers` -> `core`
+  - `cluster` -> `manifest` -> `core`
   - `cli` -> `manifest` -> `core`
 - **Tests & Configurations**:
   - `tests/unit/`: Unit test suite.
@@ -32,8 +35,9 @@ the [README](README.md) for details.
   - `docs/`: Guides with placeholder-only credential and configuration
     examples (`docs/<provider>/`, `docs/manifest/`). The examples use the
     unified schema (`provider.<name>`, `subscription-manager`, `repositories`,
-    `manifest`) read from `--config`, `CEPHFORGE_CONFIG` or `~/.cephforge.yaml`
-    and overlaid by `--credentials`; legacy formats are not supported.
+    `manifest`, `registries`) read from `--config`, `CEPHFORGE_CONFIG` or
+    `~/.cephforge.yaml` and overlaid by `--credentials`; legacy formats are not
+    supported.
 - **Validation rule**: When a file under `topologies/`, `conf/` or `docs/`
   changes, `tests/unit/test_conf_examples.py` must still pass (it loads each
   file through the real validation code).
@@ -77,6 +81,7 @@ uv run ruff format --check --diff .
 uv run mypy
 uv run yamllint -d relaxed --no-warnings .
 uv run cephforge --help
+uv run cephforge cluster deploy --help
 uv run cephforge provision up --help
 uv run cephforge provision destroy --help
 uv run cephforge provision status --help
