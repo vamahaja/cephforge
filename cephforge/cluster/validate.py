@@ -21,7 +21,7 @@ import time
 from typing import Callable, List, Optional, Sequence
 from urllib.parse import urlsplit
 
-from cephforge.cluster.options import BootstrapOptions
+from cephforge.cluster.options import DEFAULT_DASHBOARD_USER, BootstrapOptions
 from cephforge.core.exceptions import NodeError
 from cephforge.core.logger import get_logger
 from cephforge.core.models import Cluster, ClusterNode
@@ -30,7 +30,6 @@ from cephforge.core.ssh import run_on_nodes
 log = get_logger("validate")
 
 CEPHADM_LOG = "/var/log/ceph/cephadm.log"
-DEFAULT_DASHBOARD_USER = "admin"
 CORE_SERVICES = ("mon", "mgr", "crash")
 MONITORING_SERVICES = ("prometheus", "grafana", "node-exporter", "alertmanager")
 CHECK_ATTEMPTS = 6

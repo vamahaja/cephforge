@@ -9,11 +9,14 @@ Steps of :func:`bootstrap_cluster` for one cluster:
 3. ``cephadm bootstrap`` on the installer node;
 4. authorize the key ``/etc/ceph/ceph.pub`` for root on the other nodes and
    copy ``ceph.conf``, the admin keyring and ``ceph.pub`` to every node;
-5. set the images of the build, the public network and the settings of the
+5. set the dashboard password, if one was given;
+6. set the images of the build, the public network and the settings of the
    topology with ``ceph config set``.
 
 Every value that reaches a command is quoted with :func:`shlex.quote`.
-Passwords are never logged or placed in messages.
+Secrets (registry and dashboard passwords, the admin keyring) are sent on the
+standard input of a command, never in the command line, where the process list
+of the node would show them. They are never logged or placed in messages.
 """
 
 import re
@@ -21,7 +24,7 @@ import shlex
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from cephforge.cluster.build import ResolvedBuild, validate_image
-from cephforge.cluster.options import BootstrapOptions
+from cephforge.cluster.options import DEFAULT_DASHBOARD_USER, BootstrapOptions
 from cephforge.core.exceptions import NodeError, ValidationError
 from cephforge.core.logger import get_logger
 from cephforge.core.models import Cluster, ClusterNode
@@ -34,6 +37,7 @@ CEPH_CONF = f"{CEPH_DIR}/ceph.conf"
 ADMIN_KEYRING = f"{CEPH_DIR}/ceph.client.admin.keyring"
 CEPH_PUB = f"{CEPH_DIR}/ceph.pub"
 BOOTSTRAP_CONFIG_FILE = "/root/.cephforge-bootstrap.conf"
+DASHBOARD_PASSWORD_FILE = "/root/.cephforge-dashboard-password"  # noqa: S105 - a path
 BOOTSTRAP_TIMEOUT = 900
 COMMAND_TIMEOUT = 600
 IBM_LICENSE_RELEASE = (9, 1)
@@ -85,20 +89,17 @@ def registry_credentials(
     return str(username), str(password)
 
 
-def build_registry_login_command(host: str, username: str, password: str) -> str:
-    """Return the ``podman login`` command; the password is read from stdin."""
+def build_registry_login_command(host: str, username: str) -> str:
+    """Return the ``podman login`` command; the password comes on stdin."""
     return (
-        f"printf %s {shlex.quote(password)} | podman login "
-        f"--username {shlex.quote(username)} --password-stdin {shlex.quote(host)}"
+        f"podman login --username {shlex.quote(username)} --password-stdin "
+        f"{shlex.quote(host)}"
     )
 
 
-def write_file_command(path: str, content: str, mode: str) -> str:
-    """Return a command that writes ``content`` to ``path`` with ``mode``."""
-    return (
-        f"umask 077 && printf %s {shlex.quote(content)} > {shlex.quote(path)} "
-        f"&& chmod {mode} {shlex.quote(path)}"
-    )
+def write_file_command(path: str, mode: str) -> str:
+    """Return a command that writes its stdin to ``path`` with ``mode``."""
+    return f"umask 077 && cat > {shlex.quote(path)} && chmod {mode} {shlex.quote(path)}"
 
 
 def render_ini(sections: Mapping[str, Mapping[str, str]]) -> str:
@@ -117,6 +118,7 @@ def _run(
     what: str,
     timeout: float = COMMAND_TIMEOUT,
     log_output: bool = True,
+    stdin: Optional[str] = None,
 ) -> str:
     """Run ``cmd`` as root; fail with a message without command or output.
 
@@ -127,7 +129,7 @@ def _run(
     password.
     """
     out, err, status = node.exec_command(
-        cmd, timeout=timeout, check_ec=False, as_root=True
+        cmd, timeout=timeout, check_ec=False, as_root=True, stdin=stdin
     )
     if status != 0:
         if log_output:
@@ -179,10 +181,11 @@ def login_registries(
             host,
         )
         return
-    cmd = build_registry_login_command(host, *creds)
+    username, password = creds
+    cmd = build_registry_login_command(host, username)
 
     def login(node: ClusterNode) -> None:
-        _run(node, cmd, f"Registry login to {host}", log_output=False)
+        _run(node, cmd, f"Registry login to {host}", log_output=False, stdin=password)
 
     run_on_nodes(list(cluster), login, "Registry login")
 
@@ -214,11 +217,6 @@ def build_bootstrap_command(
         parts.append(
             f"--initial-dashboard-user {shlex.quote(options.initial_dashboard_user)}"
         )
-    if options.initial_dashboard_password:
-        parts.append(
-            "--initial-dashboard-password "
-            f"{shlex.quote(options.initial_dashboard_password)}"
-        )
     if options.cluster_network:
         parts.append(f"--cluster-network {shlex.quote(options.cluster_network)}")
     if config_file:
@@ -237,10 +235,9 @@ def run_bootstrap(
         config_file = BOOTSTRAP_CONFIG_FILE
         _run(
             installer,
-            write_file_command(
-                config_file, render_ini(options.bootstrap_config), "600"
-            ),
+            write_file_command(config_file, "600"),
             "Writing the bootstrap config file",
+            stdin=render_ini(options.bootstrap_config),
         )
     cmd = build_bootstrap_command(
         options, build, options.mon_ip_node.ip_address, config_file
@@ -258,6 +255,40 @@ def run_bootstrap(
             installer.exec_command(
                 f"rm -f {shlex.quote(config_file)}", check_ec=False, as_root=True
             )
+
+
+def set_dashboard_password(installer: ClusterNode, options: BootstrapOptions) -> None:
+    """Set the dashboard password given with ``-c initial_dashboard_password``.
+
+    ``cephadm bootstrap`` only takes the password on its command line, so the
+    bootstrap creates the user with a generated password and this step replaces
+    it from a file that only root can read.
+    """
+    password = options.initial_dashboard_password
+    if not password or options.skip_dashboard:
+        return
+    user = options.initial_dashboard_user or DEFAULT_DASHBOARD_USER
+    path = DASHBOARD_PASSWORD_FILE
+    try:
+        _run(
+            installer,
+            write_file_command(path, "600"),
+            "Writing the dashboard password file",
+            log_output=False,
+            stdin=password,
+        )
+        _run(
+            installer,
+            f"cephadm shell --mount {shlex.quote(path)} -- ceph dashboard "
+            f"ac-user-set-password {shlex.quote(user)} "
+            f"-i /mnt/{shlex.quote(path.rsplit('/', 1)[1])} --force-password",
+            "Setting the dashboard password",
+            log_output=False,
+        )
+    finally:
+        installer.exec_command(
+            f"rm -f {shlex.quote(path)}", check_ec=False, as_root=True
+        )
 
 
 def distribute_ssh_key(cluster: Cluster, installer: ClusterNode) -> None:
@@ -297,12 +328,17 @@ def copy_ceph_files(cluster: Cluster, installer: ClusterNode) -> None:
         )
         for path, mode in files
     ]
-    cmd = f"mkdir -p {CEPH_DIR} && " + " && ".join(
-        write_file_command(path, content, mode) for path, mode, content in contents
-    )
 
     def copy(node: ClusterNode) -> None:
-        _run(node, cmd, "Copying the Ceph files")
+        _run(node, f"mkdir -p {CEPH_DIR}", "Creating the Ceph directory")
+        for path, mode, content in contents:
+            _run(
+                node,
+                write_file_command(path, mode),
+                "Copying the Ceph files",
+                log_output=False,
+                stdin=content,
+            )
 
     run_on_nodes(
         [node for node in cluster if node is not installer], copy, "Ceph files"
@@ -405,6 +441,7 @@ def bootstrap_cluster(
     setup_repo_and_cephadm(cluster, installer, build)
     login_registries(cluster, build, options, config)
     run_bootstrap(installer, options, build)
+    set_dashboard_password(installer, options)
     distribute_ssh_key(cluster, installer)
     copy_ceph_files(cluster, installer)
     apply_ceph_settings(installer, cluster, build, options)

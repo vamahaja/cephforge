@@ -32,6 +32,11 @@ build options below.
    - runs `podman login` on every node when the `registries` section has
      credentials for the registry of the Ceph image;
    - runs `cephadm bootstrap` on the installer node;
+   - sets the dashboard password of `-c initial_dashboard_password`, if given:
+     `cephadm bootstrap` only accepts it on its command line, where the
+     process list of the node would show it, so the bootstrap creates the user
+     with a generated password and the password is then set from a file that
+     only root can read (removed afterwards);
    - authorizes the cephadm key for root on the other nodes and copies
      `ceph.conf`, the admin keyring and `ceph.pub` to them;
    - applies the images of the build, the public network and `ceph.config` of
@@ -88,7 +93,9 @@ wins over the built-in default.
 | `<service>_image` | Image of a cephadm service, for example `grafana_image`. |
 
 The public network is the subnet of the nodes. The dashboard password is never
-printed or logged.
+printed or logged. Secrets (the dashboard and registry passwords, the admin
+keyring copied to the other nodes) are sent to the nodes on the standard input
+of a command and never in a command line.
 
 ## Registry credentials
 

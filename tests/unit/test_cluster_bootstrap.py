@@ -80,9 +80,8 @@ class TestHelpers:
         )
 
     def test_login_command_reads_the_password_from_stdin(self):
-        cmd = bs.build_registry_login_command("r.invalid", "user", SECRET)
-        assert "--password-stdin" in cmd and "--password " not in cmd
-        assert cmd.startswith("printf %s ")
+        cmd = bs.build_registry_login_command("r.invalid", "user")
+        assert cmd == "podman login --username user --password-stdin r.invalid"
 
     def test_render_ini(self):
         text = bs.render_ini({"global": {"a": "1"}, "mon": {"b": "x y"}})
@@ -133,7 +132,7 @@ class TestBootstrapCommand:
             "--cluster-network 10.9.0.0/16",
         ):
             assert part in cmd
-        assert "--initial-dashboard-password 's3cr3t-pass'\"'\"'word'" in cmd
+        assert "password" not in cmd and SECRET not in cmd
 
     def test_config_file(self):
         cluster = make_cluster()
@@ -241,7 +240,8 @@ class TestSteps:
         opts = options(cluster, bootstrap_config={"global": {"a": "1"}})
         bs.run_bootstrap(cluster.get_node_by_id("node1"), opts, build())
         commands = ex.commands("node1")
-        assert "[global]" in commands[0] and "chmod 600" in commands[0]
+        assert "chmod 600" in commands[0] and "[global]" not in commands[0]
+        assert [s for _, c, s in ex.stdins if c == commands[0]] == ["[global]\na = 1\n"]
         assert f"--config {bs.BOOTSTRAP_CONFIG_FILE}" in commands[1]
         assert commands[2] == f"rm -f {bs.BOOTSTRAP_CONFIG_FILE}"
 
@@ -286,10 +286,80 @@ class TestSteps:
         cluster = make_cluster()
         bs.copy_ceph_files(cluster, cluster.get_node_by_id("node1"))
         copies = ex.matching("chmod")
-        assert sorted(nid for nid, _ in copies) == ["node2", "node3"]
-        cmd = copies[0][1]
-        assert "chmod 600 /etc/ceph/ceph.client.admin.keyring" in cmd
-        assert "chmod 644 /etc/ceph/ceph.conf" in cmd
+        assert sorted(nid for nid, _ in copies) == [
+            "node2",
+            "node2",
+            "node2",
+            "node3",
+            "node3",
+            "node3",
+        ]
+        commands = [cmd for nid, cmd in copies if nid == "node2"]
+        assert any(
+            "chmod 600 /etc/ceph/ceph.client.admin.keyring" in c for c in commands
+        )
+        assert any("chmod 644 /etc/ceph/ceph.conf" in c for c in commands)
+
+    def test_the_keyring_is_sent_on_stdin_not_in_a_command(self, ex):
+        cluster = make_cluster()
+        bs.copy_ceph_files(cluster, cluster.get_node_by_id("node1"))
+        assert "key = k" not in ex.all_commands_text()
+        sent = [s for nid, _, s in ex.stdins if nid == "node2" and s]
+        assert "[client.admin]\nkey = k\n" in sent
+
+    def test_registry_password_is_sent_on_stdin_not_in_a_command(self, ex):
+        cluster = make_cluster()
+        config = {
+            "registries": {"registry.invalid": {"username": "u", "password": SECRET}}
+        }
+        bs.login_registries(cluster, build(), options(cluster), config)
+        assert SECRET not in ex.all_commands_text()
+        assert {s for _, _, s in ex.stdins} == {SECRET}
+
+    def test_dashboard_password_is_set_from_a_file(self, ex):
+        cluster = make_cluster()
+        opts = options(cluster, initial_dashboard_password=SECRET)
+        bs.set_dashboard_password(cluster.get_node_by_id("node1"), opts)
+        commands = ex.commands("node1")
+        assert SECRET not in ex.all_commands_text()
+        assert [s for _, _, s in ex.stdins][0] == SECRET
+        assert "chmod 600" in commands[0] and bs.DASHBOARD_PASSWORD_FILE in commands[0]
+        assert "ac-user-set-password admin" in commands[1]
+        assert "-i /mnt/.cephforge-dashboard-password --force-password" in commands[1]
+        assert f"--mount {bs.DASHBOARD_PASSWORD_FILE}" in commands[1]
+        assert commands[2] == f"rm -f {bs.DASHBOARD_PASSWORD_FILE}"
+
+    def test_dashboard_password_uses_the_configured_user(self, ex):
+        cluster = make_cluster()
+        opts = options(
+            cluster, initial_dashboard_password=SECRET, initial_dashboard_user="qe"
+        )
+        bs.set_dashboard_password(cluster.get_node_by_id("node1"), opts)
+        assert ex.matching("ac-user-set-password qe")
+
+    @pytest.mark.parametrize(
+        "kw", [{}, {"initial_dashboard_password": SECRET, "skip_dashboard": True}]
+    )
+    def test_no_dashboard_password_step_without_a_password_or_dashboard(self, ex, kw):
+        cluster = make_cluster()
+        bs.set_dashboard_password(
+            cluster.get_node_by_id("node1"), options(cluster, **kw)
+        )
+        assert ex.calls == []
+
+    def test_password_file_is_removed_when_setting_it_fails(self, ex):
+        cluster = make_cluster()
+        ex.handlers.insert(
+            0,
+            lambda node, cmd: (
+                ("", SECRET, 1) if "ac-user-set-password" in cmd else None
+            ),
+        )
+        opts = options(cluster, initial_dashboard_password=SECRET)
+        with pytest.raises(NodeError) as exc:
+            bs.set_dashboard_password(cluster.get_node_by_id("node1"), opts)
+        assert SECRET not in str(exc.value)
+        assert ex.commands("node1")[-1] == f"rm -f {bs.DASHBOARD_PASSWORD_FILE}"
 
 
 class TestImageSettings:
@@ -364,8 +434,10 @@ class TestBootstrapCluster:
         config = {
             "registries": {"registry.invalid": {"username": "u", "password": "p"}}
         }
-        bs.bootstrap_cluster(cluster, build(), options(cluster), config)
+        opts = options(cluster, initial_dashboard_password=SECRET)
+        bs.bootstrap_cluster(cluster, build(), opts, config)
         commands = ex.commands()
+        assert SECRET not in ex.all_commands_text()
 
         def first(text):
             return next(i for i, c in enumerate(commands) if text in c)
@@ -375,5 +447,6 @@ class TestBootstrapCluster:
             < first("dnf install -y cephadm")
             < first("podman login")
             < first("cephadm --image")
+            < first("ac-user-set-password")
             < first("authorized_keys")
         )

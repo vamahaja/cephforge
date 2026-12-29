@@ -25,6 +25,7 @@ from cephforge.core.exceptions import ValidationError
 from cephforge.core.models import Cluster, ClusterNode
 from cephforge.core.templates import DASHBOARD_USER_RE
 
+DEFAULT_DASHBOARD_USER = "admin"
 INSTALLER_ROLE = "installer"
 MON_ROLE = "mon"
 
