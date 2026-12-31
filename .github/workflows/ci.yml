@@ -49,3 +49,11 @@ jobs:
           uv run cephforge provision status --help
           uv run cephforge provision datasource --help
           uv run cephforge manifest list --help
+
+      - name: Build container image
+        run: docker build -f deploy/Containerfile -t cephforge:ci .
+
+      - name: Smoke test container image
+        run: |
+          docker run --rm cephforge:ci --help
+          docker run --rm cephforge:ci cluster deploy --help

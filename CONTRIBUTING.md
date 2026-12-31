@@ -36,6 +36,16 @@ uv run cephforge provision datasource --help
 uv run cephforge manifest list --help
 ```
 
+When you change a file under `deploy/`, CI also builds the image and runs it.
+Do the same with Docker or Podman; unlike the checks above, this one pulls
+images from the network:
+
+```
+docker build -f deploy/Containerfile -t cephforge:ci .
+docker run --rm cephforge:ci --help
+docker run --rm cephforge:ci cluster deploy --help
+```
+
 [Ruff](https://docs.astral.sh/ruff/) is configured in `pyproject.toml`
 (`E`, `F`, `W`, `I`, `B` and `S` rules). Fix findings automatically with
 `uv run ruff check --fix` and `uv run ruff format .`. mypy checks
@@ -51,9 +61,14 @@ uv run cephforge manifest list --help
   `tests/unit/test_conf_examples.py` passing: it loads each file through
   the real validation code and scans the YAML files under `docs/` for
   secrets and real hosts.
+- A change to a file under `deploy/` must keep
+  `tests/unit/test_deploy_examples.py` passing: it checks the
+  `Containerfile` and the manifests for a non-root user, a pinned `uv`, a
+  hardened Pod and no secrets.
 - Documentation starts from a template in
   [`templates/docs/`](templates/docs/README.md) and keeps the sections in
-  the template's order.
+  the template's order; a deployment platform starts from
+  [`templates/deploy/`](templates/deploy/README.md).
 - Never commit secrets, credentials, private keys or `.env` files. The
   only exception is the public SSH keys of the CI users in `conf/os/`.
 - Update the guides in `docs/` when you add or change a command or its

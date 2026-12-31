@@ -16,6 +16,7 @@ the configurations themselves are the
 | [Cluster](cluster/README.md) | `cephforge cluster deploy`: build options, bootstrap, registry credentials and validation. |
 | [Cluster conf](cluster-conf/README.md) | The file written by `--output-cluster-conf`: format, a sample and the commands to create, re-collect (`provision status`) and destroy a run. |
 | [Configuration](configuration/README.md) | The unified YAML schema, how `--config`, `CEPHFORGE_CONFIG`, `~/.cephforge.yaml` and `--credentials` resolve, and which tool reads which section. |
+| [Container image](container/README.md) | The `Containerfile`: image layout, user, entrypoint, the build command and a `podman run` example with the configuration and SSH key mounted read-only. |
 | [IBM Cloud VPC](ibmc/README.md) | Credentials, VPC platform files, placement and DNS. |
 | [Manifest](manifest/README.md) | `cephforge manifest list`: the qe-ceph-manifest format, filters, and the configuration of the manifest repository and its authentication. |
 | [OCP Virtualization](ocpvirt/README.md) | Credentials, namespace configs, sizing and quota checks. |

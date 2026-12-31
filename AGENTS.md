@@ -24,6 +24,9 @@ the [README](README.md) for details.
   - `tests/unit/`: Unit test suite.
   - `topologies/`: Cluster topologies.
   - `conf/`: Platform and OS configurations (`os/`, `providers/`).
+  - `deploy/`: The `Containerfile` and the manifests that run cephforge on a
+    platform (`deploy/<platform>/`), with placeholders only; see
+    [`deploy/README.md`](deploy/README.md).
   - `docs/`: Guides with placeholder-only credential and configuration
     examples (`docs/<provider>/`, `docs/<tool>/`). The examples use the
     unified schema (`provider.<name>`, `subscription-manager`, `repositories`,
@@ -31,13 +34,15 @@ the [README](README.md) for details.
     `~/.cephforge.yaml` and overlaid by `--credentials`; legacy formats are not
     supported.
   - `templates/`: Starting points for the files a change adds, one
-    directory per kind (`templates/docs/` for the guides). A new or
-    rewritten guide is copied from the matching template and keeps its
-    sections in the template's order; the `README.md` of the template
-    directory holds the rules and the checklist.
+    directory per kind (`templates/docs/` for the guides,
+    `templates/deploy/` for a deployment platform). A new or rewritten
+    guide is copied from the matching template and keeps its sections in
+    the template's order; the `README.md` of the template directory holds
+    the rules and the checklist.
 - **Validation rule**: When a file under `topologies/`, `conf/` or `docs/`
   changes, `tests/unit/test_conf_examples.py` must still pass (it loads each
-  file through the real validation code).
+  file through the real validation code). When a file under `deploy/`
+  changes, `tests/unit/test_deploy_examples.py` must still pass.
 
 ## Files you create
 
@@ -90,7 +95,10 @@ not. Only the first group may reach a commit.
 - Use TLS 1.2+ for network communication and never disable certificate
   validation.
 - Use the latest stable, actively maintained versions of packages and container
-  images (prefer Red Hat registry images, run as non-root).
+  images (prefer Red Hat registry images, run as non-root). The one exception
+  is `deploy/Containerfile`, which is based on `python:3.12-slim`; it still
+  runs as non-root and pins `uv` to an exact version, which
+  `tests/unit/test_deploy_examples.py` enforces.
 - Validate inputs and avoid logging sensitive data.
 - Update `README.md` (and the guides in `docs/`) when adding or changing
   scripts or their usage.
@@ -122,6 +130,15 @@ uv run cephforge provision destroy --help
 uv run cephforge provision status --help
 uv run cephforge provision datasource --help
 uv run cephforge manifest list --help
+```
+
+When `deploy/` changes, CI also builds the image and runs it, so do the same
+with Docker or Podman:
+
+```
+docker build -f deploy/Containerfile -t cephforge:ci .
+docker run --rm cephforge:ci --help
+docker run --rm cephforge:ci cluster deploy --help
 ```
 
 Ruff (`[tool.ruff.lint]` in `pyproject.toml`) enables `E`, `F`, `W`, `I`,

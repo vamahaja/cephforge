@@ -59,6 +59,7 @@ writes a log file, see the guide of the tool for its location and levels.
 | --- | --- |
 | [Guides](docs/README.md) | How to use each tool and provider. |
 | [Configuration](docs/configuration/README.md) | The unified schema and how the files resolve. |
+| [Container image](docs/container/README.md) | Build and run cephforge in a container; see also [Deployment](deploy/README.md). |
 | [Topologies](topologies/README.md) | Cluster topology definitions. |
 | [OS configurations](conf/os/README.md) | Images and settings of the systems to create. |
 | [Provider configurations](conf/providers/README.md) | Settings of each provider. |

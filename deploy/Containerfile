@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1.7
+FROM python:3.12-slim
+
+# HOME is fixed so ~/.cephforge.yaml resolves the same way under any UID that
+# an orchestrator such as OpenShift assigns to the process.
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_LINK_MODE=copy \
+    HOME=/home/cephforge \
+    PATH="/workspace/.venv/bin:$PATH"
+
+# Pinned uv release (verified to exist as ghcr.io/astral-sh/uv:<version>).
+# The tag is literal because Docker does not expand a stage-level ARG here.
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
+
+WORKDIR /workspace
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates curl git openssh-client \
+    && rm -rf /var/lib/apt/lists/*
+
+# Dependencies first so this layer is cached until the lock file changes.
+COPY pyproject.toml uv.lock README.md ./
+RUN --mount=type=cache,target=/tmp/uv-cache \
+    UV_CACHE_DIR=/tmp/uv-cache \
+    uv sync --frozen --no-dev --no-install-project
+
+COPY cephforge/ ./cephforge/
+COPY conf/ ./conf/
+COPY topologies/ ./topologies/
+RUN --mount=type=cache,target=/tmp/uv-cache \
+    UV_CACHE_DIR=/tmp/uv-cache \
+    uv sync --frozen --no-dev
+
+# Non-root user 1001 in the root group; group permissions equal owner
+# permissions so any UID in group 0 can use the image.
+RUN useradd -u 1001 -g 0 -m -d "$HOME" -s /bin/false cephforge \
+    && chgrp -R 0 /workspace "$HOME" \
+    && chmod -R g=u /workspace "$HOME"
+
+USER 1001
+
+ENTRYPOINT ["cephforge"]
+CMD ["--help"]
