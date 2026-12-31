@@ -5,6 +5,7 @@ fill it in, delete what does not apply.
 
 | Directory | Templates for |
 | --- | --- |
+| [deploy/](deploy/README.md) | The platform directories under `deploy/`: the guide and the Pod manifest of one platform. |
 | [docs/](docs/README.md) | The guides under `docs/`, and the `README.md` of a directory of configurations. |
 | [topologies/](topologies/README.md) | The cluster topologies under `topologies/`, passed with `--topology`. |
 
@@ -24,8 +25,8 @@ allow it to fail.
 
 ## Adding a kind of template
 
-- Create a directory named after what the templates produce (`docs/`,
-  `topologies/`, and later for example `conf-os/`), with a `README.md`
+- Create a directory named after what the templates produce (`deploy/`,
+  `docs/`, `topologies/`, and later for example `conf-os/`), with a `README.md`
   that says which template to pick, the rules every file of that kind
   follows, and a checklist.
 - Add a row to the table above.

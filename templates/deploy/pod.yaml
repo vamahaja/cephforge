@@ -1,0 +1,86 @@
+---
+# Template: a pod to run cephforge commands in. Copy to
+# deploy/<platform>/pod.yaml. Replace every <placeholder>, adapt the kind to
+# the platform if it has no Pod, and delete these comments. Nothing secret
+# goes in this file: the configuration and the SSH key are Secrets created
+# from files kept outside the repository. The image comes from the
+# environment variable CEPHFORGE_IMAGE: apply with
+# `envsubst '${CEPHFORGE_IMAGE}' < pod.yaml | <cli> apply -f -`.
+# Read templates/deploy/README.md before you start.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "<pod-name>"
+  labels:
+    app.kubernetes.io/name: cephforge
+spec:
+  serviceAccountName: "<service-account>"
+  automountServiceAccountToken: false
+  restartPolicy: Always
+  # `sleep` runs as PID 1 and ignores SIGTERM, so do not wait for it.
+  terminationGracePeriodSeconds: 5
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: cephforge
+      image: "${CEPHFORGE_IMAGE}"
+      imagePullPolicy: IfNotPresent
+      # Replaces the image entrypoint (`cephforge`) so that the pod keeps
+      # running; the commands are started in it with the exec of the platform.
+      command:
+        - sleep
+        - infinity
+      env:
+        - name: CEPHFORGE_CONFIG
+          value: /etc/cephforge/config/cephforge.yaml
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      volumeMounts:
+        - name: config
+          mountPath: /etc/cephforge/config
+          readOnly: true
+        - name: ssh-key
+          mountPath: /etc/cephforge/ssh
+          readOnly: true
+        - name: credentials
+          mountPath: /etc/cephforge/credentials
+          readOnly: true
+        - name: run
+          mountPath: /var/cephforge/run
+        - name: tmp
+          mountPath: /tmp
+  volumes:
+    - name: config
+      secret:
+        secretName: "<config-secret>"
+        defaultMode: 0400
+    - name: ssh-key
+      secret:
+        secretName: "<ssh-key-secret>"
+        defaultMode: 0400
+    # Optional: the file for `--credentials`. The pod starts without it.
+    - name: credentials
+      secret:
+        secretName: "<credentials-secret>"
+        defaultMode: 0400
+        optional: true
+    - name: run
+      emptyDir: {}
+    - name: tmp
+      emptyDir: {}

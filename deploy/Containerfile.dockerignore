@@ -1,0 +1,30 @@
+.git
+.github
+.scratch
+.bob
+.venv
+venv
+tests
+docs
+templates
+
+# Credentials
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+id_ecdsa*
+.cephforge.yaml
+cephforge.yaml
+credentials.yaml
+
+# Caches and run output
+__pycache__
+*.py[cod]
+.mypy_cache
+.pytest_cache
+.ruff_cache
+*.log
+cephforge-run-*
